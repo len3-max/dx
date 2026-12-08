@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type FormState = Record<string, string>;
 type ScoreMap = Record<string, number | undefined>;
@@ -38,6 +38,71 @@ const progressSummary = (progress: ScaleProgress) =>
     : progress.complete
       ? `총점 ${progress.total}점`
       : `${progress.answered}/${progress.count}문항 응답 · 부분합 ${progress.total}점`;
+type Draft = {
+  form: FormState;
+  mseSelections: Record<string, string[]>;
+  scores: ScoreMap;
+  bprsScores: ScoreMap;
+  phqScores: ScoreMap;
+  ymrsScores: ScoreMap;
+};
+
+// 같은 브라우저 탭 안에서만 유지되고 탭을 닫으면 브라우저가 지웁니다.
+const DRAFT_STORAGE_KEY = "jnuh-psy-er-draft-v1";
+const UNDO_TIMEOUT_MS = 10000;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const draftHasContent = (draft: Draft) =>
+  Object.values(draft.form).some((value) => value.trim() !== "")
+  || Object.values(draft.mseSelections).some((selected) => selected.length > 0)
+  || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores]
+    .some((scoreMap) => Object.values(scoreMap).some((score) => score !== undefined));
+
+const readScores = (value: unknown, items: Array<{ code: string }>): ScoreMap => {
+  const restored = emptyScores(items);
+  if (!isRecord(value)) return restored;
+  for (const item of items) {
+    const score = value[item.code];
+    if (typeof score === "number" && Number.isFinite(score)) restored[item.code] = score;
+  }
+  return restored;
+};
+
+const readDraft = (): Draft | null => {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return null;
+    const form: FormState = {};
+    if (isRecord(parsed.form)) {
+      for (const [key, value] of Object.entries(parsed.form)) {
+        if (typeof value === "string") form[key] = value;
+      }
+    }
+    const mseSelections: Record<string, string[]> = {};
+    if (isRecord(parsed.mseSelections)) {
+      for (const [key, value] of Object.entries(parsed.mseSelections)) {
+        if (Array.isArray(value)) {
+          mseSelections[key] = value.filter((item): item is string => typeof item === "string");
+        }
+      }
+    }
+    return {
+      form,
+      mseSelections,
+      scores: readScores(parsed.scores, PANSS_ITEMS),
+      bprsScores: readScores(parsed.bprsScores, BPRS_ITEMS),
+      phqScores: readScores(parsed.phqScores, PHQ_ITEMS),
+      ymrsScores: readScores(parsed.ymrsScores, YMRS_ITEMS),
+    };
+  } catch {
+    return null;
+  }
+};
+
 type PanssItem = {
   code: string;
   name: string;
@@ -720,6 +785,62 @@ export default function Home() {
   const [panssExpanded, setPanssExpanded] = useState(false);
   const [bprsExpanded, setBprsExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [undoDraft, setUndoDraft] = useState<Draft | null>(null);
+  const undoTimer = useRef<number | undefined>(undefined);
+
+  const draft = useMemo<Draft>(
+    () => ({ form, mseSelections, scores, bprsScores, phqScores, ymrsScores }),
+    [bprsScores, form, mseSelections, phqScores, scores, ymrsScores],
+  );
+  const hasContent = useMemo(() => draftHasContent(draft), [draft]);
+
+  const applyDraft = useCallback((next: Draft) => {
+    setForm(next.form);
+    setMseSelections(next.mseSelections);
+    setScores(next.scores);
+    setBprsScores(next.bprsScores);
+    setPhqScores(next.phqScores);
+    setYmrsScores(next.ymrsScores);
+  }, []);
+
+  // 새로고침·실수로 인한 이탈 후에도 같은 탭에서 이어서 작성할 수 있도록 복원합니다.
+  useEffect(() => {
+    const saved = readDraft();
+    /* eslint-disable react-hooks/set-state-in-effect -- sessionStorage는 브라우저에서만 읽을 수 있어 마운트 후 복원합니다. */
+    if (saved && draftHasContent(saved)) {
+      applyDraft(saved);
+      setDraftRestored(true);
+    }
+    setDraftReady(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [applyDraft]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      if (hasContent) {
+        window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      } else {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      // 저장 공간을 쓸 수 없는 환경(사생활 보호 모드 등)에서는 임시 저장 없이 동작합니다.
+    }
+  }, [draft, draftReady, hasContent]);
+
+  useEffect(() => {
+    if (!hasContent) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [hasContent]);
+
+  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
   const setField = (key: string, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -974,11 +1095,23 @@ export default function Home() {
     URL.revokeObjectURL(downloadUrl);
   };
 
+  const dismissUndo = () => {
+    window.clearTimeout(undoTimer.current);
+    setUndoDraft(null);
+  };
+
+  const undoReset = () => {
+    if (!undoDraft) return;
+    applyDraft(undoDraft);
+    dismissUndo();
+  };
+
   const resetAssessment = () => {
-    const confirmed = window.confirm(
-      "입력한 환자정보, 병력, MSE, PHQ-9, C-SSRS 위험도, YMRS, PANSS 및 BPRS 점수를 모두 초기화할까요?",
-    );
-    if (!confirmed) return;
+    if (!hasContent) return;
+    setUndoDraft(draft);
+    window.clearTimeout(undoTimer.current);
+    undoTimer.current = window.setTimeout(() => setUndoDraft(null), UNDO_TIMEOUT_MS);
+    setDraftRestored(false);
 
     setForm({});
     setMseSelections({});
@@ -1016,7 +1149,9 @@ export default function Home() {
           </div>
         </div>
         <div className="top-actions">
-          <div className="privacy"><span /> 입력 내용은 서버에 저장되지 않습니다</div>
+          <div className="privacy" title="입력 내용은 서버로 전송되지 않으며, 이 브라우저 탭에만 임시 보관되고 탭을 닫으면 삭제됩니다.">
+            <span /> {hasContent ? "이 탭에만 임시 저장 중 · 서버 전송 없음" : "입력 내용은 서버에 저장되지 않습니다"}
+          </div>
           <button type="button" className="reset-button compact" onClick={resetAssessment}>내용 초기화</button>
         </div>
       </header>
@@ -1598,6 +1733,22 @@ export default function Home() {
           </div>
         </div>
       </div>
+      {(undoDraft || draftRestored) && (
+        <div className="app-toast" role="status" aria-live="polite">
+          {undoDraft ? (
+            <>
+              <span>입력 내용을 모두 초기화했습니다.</span>
+              <button type="button" className="toast-action" onClick={undoReset}>되돌리기</button>
+              <button type="button" className="toast-close" onClick={dismissUndo} aria-label="알림 닫기">×</button>
+            </>
+          ) : (
+            <>
+              <span>이 탭에 임시 저장된 평가 내용을 불러왔습니다.</span>
+              <button type="button" className="toast-close" onClick={() => setDraftRestored(false)} aria-label="알림 닫기">×</button>
+            </>
+          )}
+        </div>
+      )}
       <footer>
         <b>JNUH PSY</b>
         <span>의료진용 임상 기록 보조 도구 · 환자 안전과 기관 지침을 우선하세요.</span>
