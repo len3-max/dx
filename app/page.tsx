@@ -4,6 +4,40 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 
 type FormState = Record<string, string>;
+type ScoreMap = Record<string, number | undefined>;
+type ScaleProgress = {
+  answered: number;
+  count: number;
+  total: number;
+  started: boolean;
+  complete: boolean;
+};
+
+const emptyScores = (items: Array<{ code: string }>): ScoreMap =>
+  Object.fromEntries(items.map((item) => [item.code, undefined]));
+
+const scaleProgress = (items: Array<{ code: string }>, scores: ScoreMap): ScaleProgress => {
+  const answeredItems = items.filter((item) => scores[item.code] !== undefined);
+  return {
+    answered: answeredItems.length,
+    count: items.length,
+    total: answeredItems.reduce((total, item) => total + (scores[item.code] ?? 0), 0),
+    started: answeredItems.length > 0,
+    complete: answeredItems.length === items.length,
+  };
+};
+
+const toggleScore = (code: string, score: number) => (current: ScoreMap): ScoreMap => ({
+  ...current,
+  [code]: current[code] === score ? undefined : score,
+});
+
+const progressSummary = (progress: ScaleProgress) =>
+  !progress.started
+    ? "미시행"
+    : progress.complete
+      ? `총점 ${progress.total}점`
+      : `${progress.answered}/${progress.count}문항 응답 · 부분합 ${progress.total}점`;
 type PanssItem = {
   code: string;
   name: string;
@@ -675,18 +709,10 @@ const sections = [
 export default function Home() {
   const assetBasePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
   const [form, setForm] = useState<FormState>({});
-  const [scores, setScores] = useState<Record<string, number>>(
-    Object.fromEntries(PANSS_ITEMS.map((item) => [item.code, 1])),
-  );
-  const [bprsScores, setBprsScores] = useState<Record<string, number>>(
-    Object.fromEntries(BPRS_ITEMS.map((item) => [item.code, 1])),
-  );
-  const [phqScores, setPhqScores] = useState<Record<string, number | undefined>>(
-    Object.fromEntries(PHQ_ITEMS.map((item) => [item.code, undefined])),
-  );
-  const [ymrsScores, setYmrsScores] = useState<Record<string, number>>(
-    Object.fromEntries(YMRS_ITEMS.map((item) => [item.code, 0])),
-  );
+  const [scores, setScores] = useState<ScoreMap>(() => emptyScores(PANSS_ITEMS));
+  const [bprsScores, setBprsScores] = useState<ScoreMap>(() => emptyScores(BPRS_ITEMS));
+  const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
+  const [ymrsScores, setYmrsScores] = useState<ScoreMap>(() => emptyScores(YMRS_ITEMS));
   const [mseSelections, setMseSelections] = useState<Record<string, string[]>>({});
   const [activeMseSection, setActiveMseSection] = useState(MSE_SECTIONS[0].key);
   const [activeYmrsItem, setActiveYmrsItem] = useState(YMRS_ITEMS[0].code);
@@ -709,42 +735,37 @@ export default function Home() {
       };
     });
 
-  const totals = useMemo(() => {
-    const sum = (group: "P" | "N" | "G") =>
-      PANSS_ITEMS.filter((item) => item.group === group).reduce(
-        (total, item) => total + scores[item.code],
-        0,
-      );
-    const positive = sum("P");
-    const negative = sum("N");
-    const general = sum("G");
-    return { positive, negative, general, total: positive + negative + general };
+  const panss = useMemo(() => {
+    const group = (code: "P" | "N" | "G") =>
+      scaleProgress(PANSS_ITEMS.filter((item) => item.group === code), scores);
+    return {
+      positive: group("P"),
+      negative: group("N"),
+      general: group("G"),
+      all: scaleProgress(PANSS_ITEMS, scores),
+    };
   }, [scores]);
 
-  const bprsTotal = useMemo(
-    () => BPRS_ITEMS.reduce((total, item) => total + bprsScores[item.code], 0),
-    [bprsScores],
-  );
+  const bprs = useMemo(() => scaleProgress(BPRS_ITEMS, bprsScores), [bprsScores]);
 
-  const phqTotal = useMemo(
-    () => PHQ_ITEMS.reduce((total, item) => total + (phqScores[item.code] ?? 0), 0),
-    [phqScores],
-  );
-  const phqAnswered = PHQ_ITEMS.filter((item) => phqScores[item.code] !== undefined).length;
-  const phqInterpretation =
+  const phq = useMemo(() => scaleProgress(PHQ_ITEMS, phqScores), [phqScores]);
+  const phqTotal = phq.total;
+  const phqAnswered = phq.answered;
+  const phqSeverity =
     phqTotal <= 4 ? "최경도" :
     phqTotal <= 9 ? "경도" :
     phqTotal <= 14 ? "중등도" :
     phqTotal <= 19 ? "중고도" : "고도";
-  const ymrsTotal = useMemo(
-    () => YMRS_ITEMS.reduce((total, item) => total + ymrsScores[item.code], 0),
-    [ymrsScores],
-  );
-  const ymrsInterpretation =
+  const phqInterpretation = !phq.started ? "미시행" : phq.complete ? phqSeverity : "응답 진행 중";
+
+  const ymrs = useMemo(() => scaleProgress(YMRS_ITEMS, ymrsScores), [ymrsScores]);
+  const ymrsTotal = ymrs.total;
+  const ymrsSeverity =
     ymrsTotal < 13 ? "기준 미만" :
     ymrsTotal <= 19 ? "최소 증상" :
     ymrsTotal <= 25 ? "경도 조증" :
     ymrsTotal <= 37 ? "중등도 조증" : "중증 조증";
+  const ymrsInterpretation = !ymrs.started ? "미시행" : ymrs.complete ? ymrsSeverity : "평가 진행 중";
 
   const cssrsIdeationAnswered = CSSRS_IDEATION_ITEMS.some((item) => Boolean(form[item.key]));
   const highestCssrsIdeation = CSSRS_IDEATION_ITEMS.reduce(
@@ -810,7 +831,10 @@ export default function Home() {
       value("familyHistory") ? `[가족력]\n${value("familyHistory")}` : "",
       value("substanceHistory") ? `[물질사용력]\n${value("substanceHistory")}` : "",
       makeSection("Mental Status Examination", mseLines),
-      `[PHQ-9]\n총점 ${phqTotal}/27 (${phqInterpretation}, ${phqAnswered}/9문항 응답)`,
+      !phq.started ? "" :
+        phq.complete
+          ? `[PHQ-9]\n총점 ${phq.total}/27 (${phqSeverity})`
+          : `[PHQ-9]\n미완료: ${phq.answered}/9문항 응답, 부분합 ${phq.total}점 (해석 보류)`,
       makeSection("위험도 평가", [
         cssrsIdeationResponses ? `- C-SSRS 자살사고: ${cssrsIdeationResponses}` : undefined,
         cssrsIdeationAnswered ? `- 자살사고 최고 심각도: ${highestCssrsIdeation}/5` : undefined,
@@ -828,9 +852,18 @@ export default function Home() {
         value("riskLevel") ? `- 종합 위험도: ${value("riskLevel")}` : undefined,
         value("safetyPlan") ? `- 즉시 시행한 안전조치: ${value("safetyPlan")}` : undefined,
       ]),
-      `[YMRS]\n총점 ${ymrsTotal}/60 (${ymrsInterpretation})`,
-      `[PANSS]\n양성척도 합 ${totals.positive}/49, 음성척도 합 ${totals.negative}/49, 일반정신병리 합 ${totals.general}/112, 총점 ${totals.total}/210`,
-      `[BPRS]\n총점 ${bprsTotal}/126`,
+      !ymrs.started ? "" :
+        ymrs.complete
+          ? `[YMRS]\n총점 ${ymrs.total}/60 (${ymrsSeverity})`
+          : `[YMRS]\n미완료: ${ymrs.answered}/11문항 평가, 부분합 ${ymrs.total}점 (해석 보류)`,
+      !panss.all.started ? "" :
+        panss.all.complete
+          ? `[PANSS]\n양성척도 합 ${panss.positive.total}/49, 음성척도 합 ${panss.negative.total}/49, 일반정신병리 합 ${panss.general.total}/112, 총점 ${panss.all.total}/210`
+          : `[PANSS]\n미완료: ${panss.all.answered}/30문항 평가 (부분합: 양성 ${panss.positive.total} [${panss.positive.answered}/7], 음성 ${panss.negative.total} [${panss.negative.answered}/7], 일반정신병리 ${panss.general.total} [${panss.general.answered}/16])`,
+      !bprs.started ? "" :
+        bprs.complete
+          ? `[BPRS]\n총점 ${bprs.total}/126`
+          : `[BPRS]\n미완료: ${bprs.answered}/18문항 평가, 부분합 ${bprs.total}점`,
       makeSection("임상 평가 및 계획", [
         value("impression") ? `진단적 인상: ${value("impression")}` : undefined,
         value("medicalWorkup") ? `의학적 감별/검사: ${value("medicalWorkup")}` : undefined,
@@ -845,7 +878,7 @@ export default function Home() {
     ].filter(Boolean).join("\n");
 
     return `${header}\n\n${sections.join("\n\n")}\n\n※ 본 기록은 임상 판단을 보조하기 위한 평가 요약이며, 최종 진단과 처분은 담당 의료진의 종합 판단에 따릅니다.`;
-  }, [bprsTotal, cssrsIdeationAnswered, form, highestCssrsIdeation, mseSelections, phqAnswered, phqInterpretation, phqTotal, totals, ymrsInterpretation, ymrsTotal]);
+  }, [bprs, cssrsIdeationAnswered, form, highestCssrsIdeation, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
 
   const copySummary = async () => {
     await navigator.clipboard.writeText(summaryText);
@@ -949,10 +982,10 @@ export default function Home() {
 
     setForm({});
     setMseSelections({});
-    setPhqScores(Object.fromEntries(PHQ_ITEMS.map((item) => [item.code, undefined])));
-    setYmrsScores(Object.fromEntries(YMRS_ITEMS.map((item) => [item.code, 0])));
-    setScores(Object.fromEntries(PANSS_ITEMS.map((item) => [item.code, 1])));
-    setBprsScores(Object.fromEntries(BPRS_ITEMS.map((item) => [item.code, 1])));
+    setPhqScores(emptyScores(PHQ_ITEMS));
+    setYmrsScores(emptyScores(YMRS_ITEMS));
+    setScores(emptyScores(PANSS_ITEMS));
+    setBprsScores(emptyScores(BPRS_ITEMS));
     setActiveMseSection(MSE_SECTIONS[0].key);
     setActiveYmrsItem(YMRS_ITEMS[0].code);
     setActiveGroup("P");
@@ -1155,7 +1188,7 @@ export default function Home() {
               <div className="scale-result">
                 <span>현재 해석</span>
                 <strong>{phqInterpretation}</strong>
-                <small>{phqAnswered}/9문항 응답 · 점수가 높을수록 우울 증상이 심함</small>
+                <small>{phqAnswered}/9문항 응답 · {phq.complete ? "점수가 높을수록 우울 증상이 심함" : "9문항 모두 응답해야 해석됩니다"}</small>
               </div>
               <div className="scale-cutoffs">
                 <b>절단점 참고</b>
@@ -1165,11 +1198,11 @@ export default function Home() {
             </div>
             <div className="severity-legend" aria-label="PHQ-9 결과 해석 기준">
               <b>결과 해석</b>
-              <span className={phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
-              <span className={phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
-              <span className={phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
-              <span className={phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
-              <span className={phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
+              <span className={phq.complete && phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
+              <span className={phq.complete && phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
+              <span className={phq.complete && phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
+              <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
+              <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
             </div>
             <div className="phq-list">
               {PHQ_ITEMS.map((item, index) => (
@@ -1189,7 +1222,7 @@ export default function Home() {
                           aria-checked={selected}
                           className={selected ? "selected" : ""}
                           key={option.score}
-                          onClick={() => setPhqScores((current) => ({ ...current, [item.code]: option.score }))}
+                          onClick={() => setPhqScores(toggleScore(item.code, option.score))}
                         >
                           <span className="checkbox-mark">{selected ? "✓" : ""}</span>
                           <span><b>{option.score}</b><small>{option.label}</small></span>
@@ -1368,7 +1401,7 @@ export default function Home() {
               <div className="scale-result">
                 <span>현재 해석</span>
                 <strong>{ymrsInterpretation}</strong>
-                <small>4개 항목은 0·2·4·6·8점으로 가중 평가</small>
+                <small>{ymrs.answered}/11문항 평가 · {ymrs.complete ? "4개 항목은 0·2·4·6·8점으로 가중 평가" : "11문항 모두 평가해야 해석됩니다"}</small>
               </div>
               <div className="scale-cutoffs">
                 <b>평가 원칙</b>
@@ -1378,11 +1411,11 @@ export default function Home() {
             </div>
             <div className="severity-legend ymrs-legend" aria-label="YMRS 결과 해석 기준">
               <b>결과 해석</b>
-              <span className={ymrsTotal < 13 ? "active" : ""}>0–12 기준 미만</span>
-              <span className={ymrsTotal >= 13 && ymrsTotal <= 19 ? "active" : ""}>13–19 최소 증상</span>
-              <span className={ymrsTotal >= 20 && ymrsTotal <= 25 ? "active" : ""}>20–25 경도 조증</span>
-              <span className={ymrsTotal >= 26 && ymrsTotal <= 37 ? "active" : ""}>26–37 중등도 조증</span>
-              <span className={ymrsTotal >= 38 ? "active" : ""}>38–60 중증 조증</span>
+              <span className={ymrs.complete && ymrsTotal < 13 ? "active" : ""}>0–12 기준 미만</span>
+              <span className={ymrs.complete && ymrsTotal >= 13 && ymrsTotal <= 19 ? "active" : ""}>13–19 최소 증상</span>
+              <span className={ymrs.complete && ymrsTotal >= 20 && ymrsTotal <= 25 ? "active" : ""}>20–25 경도 조증</span>
+              <span className={ymrs.complete && ymrsTotal >= 26 && ymrsTotal <= 37 ? "active" : ""}>26–37 중등도 조증</span>
+              <span className={ymrs.complete && ymrsTotal >= 38 ? "active" : ""}>38–60 중증 조증</span>
             </div>
             <div className="ymrs-tabs" role="tablist" aria-label="YMRS 세부 항목">
               {YMRS_ITEMS.map((item, index) => (
@@ -1397,7 +1430,7 @@ export default function Home() {
                 >
                   <span>{index + 1}</span>
                   <b>{item.name}</b>
-                  <small>{ymrsScores[item.code]}점</small>
+                  <small>{ymrsScores[item.code] === undefined ? "미평가" : `${ymrsScores[item.code]}점`}</small>
                 </button>
               ))}
             </div>
@@ -1407,7 +1440,7 @@ export default function Home() {
                   <span>{activeYmrs.code}</span>
                   <div><h3>{activeYmrs.name}</h3><small>{activeYmrs.englishName}</small></div>
                 </div>
-                <strong>{ymrsScores[activeYmrs.code]}점</strong>
+                <strong>{ymrsScores[activeYmrs.code] === undefined ? "미평가" : `${ymrsScores[activeYmrs.code]}점`}</strong>
               </div>
               <div className="ymrs-reference-grid">
                 <section className="ymrs-questions">
@@ -1434,7 +1467,7 @@ export default function Home() {
                       className={selected ? "selected" : ""}
                       aria-pressed={selected}
                       key={anchor.score}
-                      onClick={() => setYmrsScores((current) => ({ ...current, [activeYmrs.code]: anchor.score }))}
+                      onClick={() => setYmrsScores(toggleScore(activeYmrs.code, anchor.score))}
                     >
                       <strong>{anchor.score}</strong>
                       <span>{anchor.label}</span>
@@ -1451,15 +1484,15 @@ export default function Home() {
               expanded={panssExpanded}
               onToggle={() => setPanssExpanded((current) => !current)}
               label="PANSS 평가"
-              summary={`현재 총점 ${totals.total}점`}
+              summary={progressSummary(panss.all)}
             />
             {panssExpanded && (
               <div className="collapsible-scale-content">
                 <div className="score-strip">
-                  <Score label="양성척도" value={totals.positive} max={49} tone="red" />
-                  <Score label="음성척도" value={totals.negative} max={49} tone="blue" />
-                  <Score label="일반정신병리" value={totals.general} max={112} tone="gold" />
-                  <Score label="PANSS 총점" value={totals.total} max={210} tone="dark" />
+                  <Score label="양성척도" value={panss.positive.total} max={49} tone="red" progress={panss.positive} />
+                  <Score label="음성척도" value={panss.negative.total} max={49} tone="blue" progress={panss.negative} />
+                  <Score label="일반정신병리" value={panss.general.total} max={112} tone="gold" progress={panss.general} />
+                  <Score label="PANSS 총점" value={panss.all.total} max={210} tone="dark" progress={panss.all} />
                 </div>
                 <div className="panss-scale"><b>채점 기준</b><span>1 없음</span><span>2 극히 경미</span><span>3 경미</span><span>4 중간</span><span>5 중고도</span><span>6 고도</span><span>7 최고도</span></div>
                 <div className="tabs" role="tablist">
@@ -1481,7 +1514,7 @@ export default function Home() {
                       </div>
                       <div className="score-buttons" aria-label={`${item.code} ${item.name} 점수`}>
                         {[1, 2, 3, 4, 5, 6, 7].map((score) => (
-                          <button type="button" key={score} className={scores[item.code] === score ? "selected" : ""} onClick={() => setScores((current) => ({ ...current, [item.code]: score }))}>{score}</button>
+                          <button type="button" key={score} className={scores[item.code] === score ? "selected" : ""} aria-pressed={scores[item.code] === score} onClick={() => setScores(toggleScore(item.code, score))}>{score}</button>
                         ))}
                       </div>
                     </div>
@@ -1497,12 +1530,12 @@ export default function Home() {
               expanded={bprsExpanded}
               onToggle={() => setBprsExpanded((current) => !current)}
               label="BPRS 평가"
-              summary={`현재 총점 ${bprsTotal}점`}
+              summary={progressSummary(bprs)}
             />
             {bprsExpanded && (
               <div className="collapsible-scale-content">
                 <div className="score-strip bprs-score-strip">
-                  <Score label="BPRS 총점" value={bprsTotal} max={126} tone="dark" />
+                  <Score label="BPRS 총점" value={bprs.total} max={126} tone="dark" progress={bprs} />
                 </div>
                 <div className="panss-scale">
                   <b>채점 기준</b>
@@ -1527,7 +1560,7 @@ export default function Home() {
                             key={score}
                             className={bprsScores[item.code] === score ? "selected" : ""}
                             aria-pressed={bprsScores[item.code] === score}
-                            onClick={() => setBprsScores((current) => ({ ...current, [item.code]: score }))}
+                            onClick={() => setBprsScores(toggleScore(item.code, score))}
                           >
                             {score}
                           </button>
@@ -1605,8 +1638,15 @@ function Field({ label, required, children }: { label: string; required?: boolea
   return <label className="field"><span>{label}{required && <i>필수</i>}</span>{children}</label>;
 }
 
-function Score({ label, value, max, tone }: { label: string; value: number; max: number; tone: string }) {
-  return <div className={`score-card ${tone}`}><span>{label}</span><strong>{value}</strong><small>/ {max}</small></div>;
+function Score({ label, value, max, tone, progress }: { label: string; value: number; max: number; tone: string; progress?: ScaleProgress }) {
+  const incomplete = progress && !progress.complete;
+  return (
+    <div className={`score-card ${tone}`}>
+      <span>{label}{incomplete && ` · ${progress.answered}/${progress.count}`}</span>
+      <strong>{progress && !progress.started ? "—" : value}</strong>
+      <small>/ {max}{incomplete && progress.started ? " (부분합)" : ""}</small>
+    </div>
+  );
 }
 
 function ScaleToggle({ expanded, onToggle, label, summary }: { expanded: boolean; onToggle: () => void; label: string; summary: string }) {
