@@ -94,6 +94,7 @@ type Draft = {
   phqScores: ScoreMap;
   ymrsScores: ScoreMap;
   hamdScores: ScoreMap;
+  madrsScores: ScoreMap;
 };
 
 // 같은 브라우저 탭 안에서만 유지되고 탭을 닫으면 브라우저가 지웁니다.
@@ -106,7 +107,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const draftHasContent = (draft: Draft) =>
   Object.values(draft.form).some((value) => value.trim() !== "")
   || Object.values(draft.mseSelections).some((findings) => Object.keys(findings).length > 0)
-  || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores, draft.hamdScores]
+  || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores, draft.hamdScores, draft.madrsScores]
     .some((scoreMap) => Object.values(scoreMap).some((score) => score !== undefined));
 
 const readScores = (value: unknown, items: Array<{ code: string }>): ScoreMap => {
@@ -154,6 +155,7 @@ const readDraft = (): Draft | null => {
       phqScores: readScores(parsed.phqScores, PHQ_ITEMS),
       ymrsScores: readScores(parsed.ymrsScores, YMRS_ITEMS),
       hamdScores: readScores(parsed.hamdScores, HAMD_ITEMS),
+      madrsScores: readScores(parsed.madrsScores, MADRS_ITEMS),
     };
   } catch {
     return null;
@@ -739,6 +741,185 @@ const HAMD_ITEMS: AnchoredItem[] = [
   },
 ];
 
+// MADRS 10문항(Montgomery & Åsberg, 1979). 0·2·4·6점은 원척도 앵커의 요약 번역이고,
+// 1·3·5점은 앵커 사이의 중간 점수입니다. 질문은 면담 보조용 예시입니다.
+const madrsAnchors = (zero: string, two: string, four: string, six: string) => [
+  { score: 0, label: zero },
+  { score: 1, label: "0점과 2점 사이." },
+  { score: 2, label: two },
+  { score: 3, label: "2점과 4점 사이." },
+  { score: 4, label: four },
+  { score: 5, label: "4점과 6점 사이." },
+  { score: 6, label: six },
+];
+
+const MADRS_ITEMS: AnchoredItem[] = [
+  {
+    code: "M1",
+    name: "겉으로 드러나는 슬픔",
+    englishName: "Apparent Sadness",
+    anchors: madrsAnchors(
+      "슬픔이 없다.",
+      "기운 없어 보이지만 어렵지 않게 밝아진다.",
+      "대부분의 시간 슬프고 불행해 보인다.",
+      "항상 비참해 보인다. 극도로 낙담해 있다.",
+    ),
+    questions: [],
+    criterion: "말·표정·자세에 드러나는 낙담, 침울, 절망을 관찰로 평가합니다. 일시적인 기분 전환이 가능한지를 함께 봅니다.",
+  },
+  {
+    code: "M2",
+    name: "보고된 슬픔",
+    englishName: "Reported Sadness",
+    anchors: madrsAnchors(
+      "상황에 맞는 일시적인 슬픔.",
+      "슬프거나 울적하지만 어렵지 않게 밝아진다.",
+      "슬픔이나 침울함이 지속되나 외부 상황에 따라 기분이 아직 달라진다.",
+      "변함없이 계속되는 슬픔, 비참함, 낙담.",
+    ),
+    questions: [
+      "지난 한 주 동안 기분이 어떠셨습니까? 슬프거나 울적했습니까?",
+      "그런 기분이 얼마나 자주, 얼마나 오래 계속됐습니까?",
+      "좋은 일이 있으면 기분이 나아집니까?",
+    ],
+    criterion: "겉모습과 관계없이 환자가 보고한 우울한 기분을 평가합니다. 강도, 지속 기간, 상황에 따라 기분이 바뀌는 정도를 반영합니다.",
+  },
+  {
+    code: "M3",
+    name: "내적 긴장",
+    englishName: "Inner Tension",
+    anchors: madrsAnchors(
+      "평온하다. 잠깐 스치는 긴장만 있다.",
+      "가끔 초조하고 막연히 불편하다.",
+      "지속적인 내적 긴장이나 간헐적 공황이 있어 애써야 조절된다.",
+      "끊임없는 두려움이나 고뇌. 압도적인 공황.",
+    ),
+    questions: [
+      "지난 한 주 동안 긴장되거나 초조하거나 불안했습니까?",
+      "그런 느낌을 스스로 가라앉힐 수 있었습니까?",
+      "갑자기 극심하게 두려워진 적이 있었습니까?",
+    ],
+    criterion: "막연한 불편감, 초조, 내적 긴장, 공황이나 두려움에 이르는 느낌을 강도·빈도·지속시간과 안심시켜야 하는 정도로 평가합니다.",
+  },
+  {
+    code: "M4",
+    name: "수면 감소",
+    englishName: "Reduced Sleep",
+    anchors: madrsAnchors(
+      "평소처럼 잔다.",
+      "잠들기가 약간 어렵거나 잠이 약간 줄고 얕거나 자주 깬다.",
+      "수면이 적어도 2시간 줄었거나 끊긴다.",
+      "하루 2–3시간 미만으로 잔다.",
+    ),
+    questions: [
+      "지난 한 주 동안 평소와 비교해 잠은 어떠셨습니까?",
+      "잠드는 데 얼마나 걸리고, 밤에 몇 번 깹니까?",
+      "평소보다 몇 시간 덜 잡니까?",
+    ],
+    criterion: "환자의 평소 수면과 비교해 수면 시간이나 깊이가 줄어든 정도를 평가합니다.",
+  },
+  {
+    code: "M5",
+    name: "식욕 감소",
+    englishName: "Reduced Appetite",
+    anchors: madrsAnchors(
+      "식욕이 정상이거나 늘었다.",
+      "식욕이 약간 줄었다.",
+      "식욕이 없다. 음식 맛을 모르겠다.",
+      "먹으라고 설득해야 겨우 먹는다.",
+    ),
+    questions: [
+      "지난 한 주 동안 식욕은 어떠셨습니까?",
+      "음식 맛이 평소와 같습니까? 억지로 먹어야 합니까?",
+    ],
+    criterion: "평소와 비교한 식욕 상실을 평가합니다.",
+  },
+  {
+    code: "M6",
+    name: "집중 곤란",
+    englishName: "Concentration Difficulties",
+    anchors: madrsAnchors(
+      "집중에 어려움이 없다.",
+      "가끔 생각을 정리하기 어렵다.",
+      "집중하고 생각을 이어가기 어려워 책을 읽거나 대화를 나누는 능력이 줄었다.",
+      "큰 어려움 없이는 책을 읽거나 대화할 수 없다.",
+    ),
+    questions: [
+      "지난 한 주 동안 집중하기 어려웠습니까?",
+      "신문이나 책을 읽거나 TV를 보면서 내용을 따라갈 수 있었습니까?",
+      "대화를 나누다 흐름을 놓친 적이 있었습니까?",
+    ],
+    criterion: "생각을 모으기 어려운 정도부터 집중력이 크게 떨어진 상태까지를 강도·빈도·무력해지는 정도로 평가합니다.",
+  },
+  {
+    code: "M7",
+    name: "무기력",
+    englishName: "Lassitude",
+    anchors: madrsAnchors(
+      "시작하는 데 거의 어려움이 없다. 굼뜨지 않다.",
+      "활동을 시작하기 어렵다.",
+      "단순한 일상 활동도 시작하기 어렵고 애써야 해낸다.",
+      "완전한 무기력. 도움 없이는 아무것도 하지 못한다.",
+    ),
+    questions: [
+      "지난 한 주 동안 일을 시작하기가 어려웠습니까?",
+      "씻기, 옷 입기 같은 일상적인 일도 억지로 해야 했습니까?",
+    ],
+    criterion: "일상 활동을 시작하기 어렵거나 느려진 정도를 평가합니다.",
+  },
+  {
+    code: "M8",
+    name: "느끼지 못함",
+    englishName: "Inability to Feel",
+    anchors: madrsAnchors(
+      "주변과 다른 사람에 대한 관심이 정상이다.",
+      "평소 관심사를 즐기는 능력이 줄었다.",
+      "주변에 대한 관심을 잃었다. 친구와 지인에 대한 감정이 사라졌다.",
+      "감정이 마비된 듯해 분노·슬픔·즐거움을 느끼지 못하고, 가까운 가족과 친구에게도 아무 감정이 없거나 그 때문에 괴롭다.",
+    ),
+    questions: [
+      "평소 즐기던 일에 대한 흥미가 줄었습니까?",
+      "가족이나 친구에게 느끼는 감정이 평소와 다릅니까?",
+      "기쁘거나 슬픈 감정을 예전처럼 느낍니까?",
+    ],
+    criterion: "주변이나 평소 즐겁던 활동에 대한 관심이 줄었다는 주관적 경험을 평가합니다. 사람이나 활동에 대해 정서적으로 반응하는 능력이 줄어든 정도를 봅니다.",
+  },
+  {
+    code: "M9",
+    name: "비관적 사고",
+    englishName: "Pessimistic Thoughts",
+    anchors: madrsAnchors(
+      "비관적인 생각이 없다.",
+      "실패감, 자책, 자기비하가 오락가락한다.",
+      "지속적인 자책, 또는 분명하지만 아직 합리적인 죄책감. 미래를 점점 비관한다.",
+      "파멸·회한·용서받을 수 없는 죄에 대한 망상. 터무니없고 흔들리지 않는 자책.",
+    ),
+    questions: [
+      "자신을 탓하거나 실패했다고 느낀 적이 있었습니까?",
+      "다른 사람보다 못하다고 느낍니까?",
+      "앞으로의 일을 어떻게 내다봅니까?",
+    ],
+    criterion: "죄책감, 열등감, 자책, 죄스러움, 후회, 파멸감 같은 생각을 평가합니다.",
+  },
+  {
+    code: "M10",
+    name: "자살 사고",
+    englishName: "Suicidal Thoughts",
+    anchors: madrsAnchors(
+      "삶을 즐기거나 있는 그대로 받아들인다.",
+      "삶에 지쳤다. 자살 생각이 잠깐 스칠 뿐이다.",
+      "차라리 죽는 편이 낫겠다고 여긴다. 자살 생각이 흔하고 해결책으로 고려하지만 구체적 계획이나 의도는 없다.",
+      "기회가 되면 자살하겠다는 명확한 계획이 있다. 자살을 적극적으로 준비한다.",
+    ),
+    questions: [
+      "사는 게 지친다고 느낀 적이 있었습니까?",
+      "차라리 죽는 게 낫겠다는 생각이 들었습니까? 얼마나 자주 그랬습니까?",
+      "자살을 생각해 본 적이 있습니까? 구체적인 방법이나 계획을 생각했습니까?",
+    ],
+    criterion: "삶이 살 가치가 없다는 느낌, 자연스러운 죽음을 바라는 마음, 자살 사고와 준비 행동을 평가합니다. 자살 시도 자체는 점수에 영향을 주지 않습니다.",
+  },
+];
+
 const PANSS_ITEMS: PanssItem[] = [
   { code: "P1", name: "망상", group: "P", definition: "현실적 근거가 없고 문화적 맥락으로 설명되지 않는 확고한 믿음.", example: "근거 없이 ‘누군가 음식에 독을 탄다’고 확신하며 식사를 거부함." },
   { code: "P2", name: "개념의 와해", group: "P", definition: "목표지향적인 사고의 조직이 흐트러져 말의 연결과 이해가 어려운 상태.", example: "질문과 무관한 주제로 계속 이동하거나 문장 간 논리적 연결이 끊김." },
@@ -1168,6 +1349,7 @@ const sections = [
   ["mse", "정신상태검사"],
   ["phq9", "PHQ-9"],
   ["hamd", "HAM-D"],
+  ["madrs", "MADRS"],
   ["ymrs", "YMRS"],
   ["panss", "PANSS"],
   ["bprs", "BPRS"],
@@ -1182,10 +1364,12 @@ export default function Home() {
   const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
   const [ymrsScores, setYmrsScores] = useState<ScoreMap>(() => emptyScores(YMRS_ITEMS));
   const [hamdScores, setHamdScores] = useState<ScoreMap>(() => emptyScores(HAMD_ITEMS));
+  const [madrsScores, setMadrsScores] = useState<ScoreMap>(() => emptyScores(MADRS_ITEMS));
   const [mseSelections, setMseSelections] = useState<MseFindings>({});
   const [activeMseSection, setActiveMseSection] = useState(MSE_SECTIONS[0].key);
   const [activeYmrsItem, setActiveYmrsItem] = useState(YMRS_ITEMS[0].code);
   const [activeHamdItem, setActiveHamdItem] = useState(HAMD_ITEMS[0].code);
+  const [activeMadrsItem, setActiveMadrsItem] = useState(MADRS_ITEMS[0].code);
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
   // 척도별 펼침 여부. 직접 펼치거나 접기 전에는 평가를 시작한 척도만 펼쳐 보입니다.
   const [scaleExpanded, setScaleExpanded] = useState<Record<string, boolean>>({});
@@ -1199,8 +1383,8 @@ export default function Home() {
   const undoTimer = useRef<number | undefined>(undefined);
 
   const draft = useMemo<Draft>(
-    () => ({ form, mseSelections, scores, bprsScores, phqScores, ymrsScores, hamdScores }),
-    [bprsScores, form, hamdScores, mseSelections, phqScores, scores, ymrsScores],
+    () => ({ form, mseSelections, scores, bprsScores, phqScores, ymrsScores, hamdScores, madrsScores }),
+    [bprsScores, form, hamdScores, madrsScores, mseSelections, phqScores, scores, ymrsScores],
   );
   const hasContent = useMemo(() => draftHasContent(draft), [draft]);
 
@@ -1212,6 +1396,7 @@ export default function Home() {
     setPhqScores(next.phqScores);
     setYmrsScores(next.ymrsScores);
     setHamdScores(next.hamdScores);
+    setMadrsScores(next.madrsScores);
   }, []);
 
   // 새로고침·실수로 인한 이탈 후에도 같은 탭에서 이어서 작성할 수 있도록 복원합니다.
@@ -1351,6 +1536,15 @@ export default function Home() {
   const hamdInterpretation = !hamd.started ? "미시행" : hamd.complete ? hamdSeverity : "평가 진행 중";
   const hamdSuicide = hamdScores.H3;
 
+  const madrs = useMemo(() => scaleProgress(MADRS_ITEMS, madrsScores), [madrsScores]);
+  // Snaith et al. (1986)·Müller et al. (2003)에서 널리 쓰는 구간
+  const madrsSeverity =
+    madrs.total <= 6 ? "정상" :
+    madrs.total <= 19 ? "경도 우울" :
+    madrs.total <= 34 ? "중등도 우울" : "고도 우울";
+  const madrsInterpretation = !madrs.started ? "미시행" : madrs.complete ? madrsSeverity : "평가 진행 중";
+  const madrsSuicide = madrsScores.M10;
+
   const ymrs = useMemo(() => scaleProgress(YMRS_ITEMS, ymrsScores), [ymrsScores]);
   const ymrsTotal = ymrs.total;
   const ymrsSeverity =
@@ -1366,7 +1560,7 @@ export default function Home() {
     0,
   );
 
-  const scaleProgressById: Record<string, ScaleProgress> = { phq9: phq, hamd, ymrs, panss: panss.all, bprs };
+  const scaleProgressById: Record<string, ScaleProgress> = { phq9: phq, hamd, madrs, ymrs, panss: panss.all, bprs };
   const isScaleOpen = (id: string) => scaleExpanded[id] ?? scaleProgressById[id].started;
   const toggleScale = (id: string) =>
     setScaleExpanded((current) => ({ ...current, [id]: !(current[id] ?? scaleProgressById[id].started) }));
@@ -1391,6 +1585,7 @@ export default function Home() {
       ),
       phq9: countStatus(phq.answered, phq.count),
       hamd: countStatus(hamd.answered, hamd.count),
+      madrs: countStatus(madrs.answered, madrs.count),
       risk: riskLevel
         ? {
           state: "done",
@@ -1406,7 +1601,7 @@ export default function Home() {
       bprs: countStatus(bprs.answered, bprs.count),
       summary: countStatus(SUMMARY_FIELD_KEYS.filter(filled).length, SUMMARY_FIELD_KEYS.length),
     };
-  }, [bprs, form, hamd, mseSelections, panss, phq, ymrs]);
+  }, [bprs, form, hamd, madrs, mseSelections, panss, phq, ymrs]);
 
   const summaryText = useMemo(() => {
     const value = (key: string) => form[key]?.trim();
@@ -1480,6 +1675,10 @@ export default function Home() {
         `[HAM-D 17]\n${hamd.complete
           ? `총점 ${hamd.total}/52 (${hamdSeverity})`
           : `미완료: ${hamd.answered}/17문항 평가, 부분합 ${hamd.total}점 (해석 보류)`}${hamdSuicide !== undefined && hamdSuicide > 0 ? `\n- 3번 자살 문항 ${hamdSuicide}점` : ""}`,
+      !madrs.started ? "" :
+        `[MADRS]\n${madrs.complete
+          ? `총점 ${madrs.total}/60 (${madrsSeverity})`
+          : `미완료: ${madrs.answered}/10문항 평가, 부분합 ${madrs.total}점 (해석 보류)`}${madrsSuicide !== undefined && madrsSuicide > 0 ? `\n- 10번 자살 사고 문항 ${madrsSuicide}점` : ""}`,
       makeSection("위험도 평가", [
         cssrsIdeationResponses ? `- C-SSRS 자살사고: ${cssrsIdeationResponses}` : undefined,
         cssrsIdeationAnswered ? `- 자살사고 최고 심각도: ${highestCssrsIdeation}/5` : undefined,
@@ -1523,7 +1722,7 @@ export default function Home() {
     ].filter(Boolean).join("\n");
 
     return `${header}\n\n${sections.join("\n\n")}\n\n※ 본 기록은 임상 판단을 보조하기 위한 평가 요약이며, 최종 진단과 처분은 담당 의료진의 종합 판단에 따릅니다.`;
-  }, [bprs, cssrsIdeationAnswered, form, hamd, hamdSeverity, hamdSuicide, highestCssrsIdeation, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
+  }, [bprs, cssrsIdeationAnswered, form, hamd, hamdSeverity, hamdSuicide, highestCssrsIdeation, madrs, madrsSeverity, madrsSuicide, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
 
   const copySummary = async () => {
     let succeeded = false;
@@ -1665,11 +1864,13 @@ export default function Home() {
     setPhqScores(emptyScores(PHQ_ITEMS));
     setYmrsScores(emptyScores(YMRS_ITEMS));
     setHamdScores(emptyScores(HAMD_ITEMS));
+    setMadrsScores(emptyScores(MADRS_ITEMS));
     setScores(emptyScores(PANSS_ITEMS));
     setBprsScores(emptyScores(BPRS_ITEMS));
     setActiveMseSection(MSE_SECTIONS[0].key);
     setActiveYmrsItem(YMRS_ITEMS[0].code);
     setActiveHamdItem(HAMD_ITEMS[0].code);
+    setActiveMadrsItem(MADRS_ITEMS[0].code);
     setActiveGroup("P");
     setScaleExpanded({});
     setCopyState("idle");
@@ -2191,7 +2392,62 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="ymrs" number="07" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
+          <Section id="madrs" number="07" title="MADRS · 몽고메리-오스버그 우울척도" description="지난 한 주의 우울 증상을 면담과 관찰로 평가하는 10문항 임상가 평정 척도입니다. 문항마다 0–6점으로 채점합니다.">
+            {madrsSuicide !== undefined && madrsSuicide >= 2 && (
+              <div className="scale-alert" role="alert">
+                <span>!</span>
+                <p><b>자살 사고 문항 {madrsSuicide}점</b> 응급 위험도 평가에서 C-SSRS와 안전조치를 이어서 확인하세요.</p>
+                <button type="button" onClick={() => jumpTo("risk")}>위험도 평가로 이동</button>
+              </div>
+            )}
+            <ScaleToggle
+              expanded={isScaleOpen("madrs")}
+              onToggle={() => toggleScale("madrs")}
+              label="MADRS 평가"
+              summary={scaleSummary(madrs, madrsSeverity)}
+            />
+            {isScaleOpen("madrs") && (
+              <div className="collapsible-scale-content">
+                <div className="scale-overview">
+                  <div className="scale-total">
+                    <span>MADRS 총점</span>
+                    <strong>{madrs.total}</strong>
+                    <small>/ 60</small>
+                  </div>
+                  <div className="scale-result">
+                    <span>현재 해석</span>
+                    <strong>{madrsInterpretation}</strong>
+                    <small>{madrs.answered}/10문항 평가 · {madrs.complete ? "점수가 높을수록 우울 증상이 심함" : "10문항 모두 평가해야 해석됩니다"}</small>
+                  </div>
+                  <div className="scale-cutoffs">
+                    <b>평가 원칙</b>
+                    <span>지난 한 주를 기준으로 평가</span>
+                    <span>1번(겉으로 드러나는 슬픔)은 면담 중 관찰로 평가</span>
+                    <span>앵커 사이 상태는 1·3·5점으로 평가</span>
+                  </div>
+                </div>
+                <div className="severity-legend" aria-label="MADRS 결과 해석 기준">
+                  <b>결과 해석</b>
+                  <span className={madrs.complete && madrs.total <= 6 ? "active" : ""}>0–6 정상</span>
+                  <span className={madrs.complete && madrs.total >= 7 && madrs.total <= 19 ? "active" : ""}>7–19 경도</span>
+                  <span className={madrs.complete && madrs.total >= 20 && madrs.total <= 34 ? "active" : ""}>20–34 중등도</span>
+                  <span className={madrs.complete && madrs.total >= 35 ? "active" : ""}>35–60 고도</span>
+                </div>
+                <AnchoredScale
+                  scaleName="MADRS"
+                  idPrefix="madrs"
+                  items={MADRS_ITEMS}
+                  scores={madrsScores}
+                  activeCode={activeMadrsItem}
+                  onActiveChange={setActiveMadrsItem}
+                  onScore={(code, score) => setMadrsScores(toggleScore(code, score))}
+                />
+                <p className="scale-note">MADRS는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간은 연구마다 조금씩 다르며 참고용으로만 쓰고 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
+              </div>
+            )}
+          </Section>
+
+          <Section id="ymrs" number="08" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
             <ScaleToggle
               expanded={isScaleOpen("ymrs")}
               onToggle={() => toggleScale("ymrs")}
@@ -2239,7 +2495,7 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="panss" number="08" title="PANSS" description="지난 1주간의 증상을 면담과 관찰, 정보제공자 자료를 종합하여 1–7점으로 평가합니다.">
+          <Section id="panss" number="09" title="PANSS" description="지난 1주간의 증상을 면담과 관찰, 정보제공자 자료를 종합하여 1–7점으로 평가합니다.">
             <ScaleToggle
               expanded={isScaleOpen("panss")}
               onToggle={() => toggleScale("panss")}
@@ -2296,7 +2552,7 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="bprs" number="09" title="BPRS" description="간편 정신과적 평가 척도의 18개 증상을 언어적 보고와 행동 관찰을 바탕으로 1–7점 평가합니다.">
+          <Section id="bprs" number="10" title="BPRS" description="간편 정신과적 평가 척도의 18개 증상을 언어적 보고와 행동 관찰을 바탕으로 1–7점 평가합니다.">
             <ScaleToggle
               expanded={isScaleOpen("bprs")}
               onToggle={() => toggleScale("bprs")}
@@ -2356,7 +2612,7 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="summary" number="10" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
+          <Section id="summary" number="11" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
             <div className="stack">
               <Field label="진단적 인상"><textarea rows={3} value={form.impression || ""} onChange={(e) => setField("impression", e.target.value)} placeholder="주요 진단 및 감별진단, 근거" /></Field>
               <Field label="의학적 감별 / 검사"><textarea rows={3} value={form.medicalWorkup || ""} onChange={(e) => setField("medicalWorkup", e.target.value)} placeholder="섬망·물질·신경학적/내과적 원인 평가, 검사 결과" /></Field>

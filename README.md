@@ -9,7 +9,7 @@ PANSS 평가를 구조화해 기록하고 텍스트로 복사할 수 있는 임�
 - 환자 정보와 병력 기록
 - 세부 소견을 선택할 수 있는 Mental Status Examination
 - C-SSRS 기반 자살 및 폭력 위험도 평가
-- PHQ-9, HAM-D(17문항), YMRS, PANSS, BPRS 채점과 결과 해석
+- PHQ-9, HAM-D(17문항), MADRS, YMRS, PANSS, BPRS 채점과 결과 해석
 - 정의와 임상 예시를 포함한 PANSS 채점
 - 기입된 항목만 포함하는 텍스트 미리보기 및 복사
 - 상단·하단 전체 초기화
