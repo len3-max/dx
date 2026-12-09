@@ -40,7 +40,7 @@ const scaleSummary = (progress: ScaleProgress, interpretation?: string) =>
       : `${progress.answered}/${progress.count}문항 응답 · 부분합 ${progress.total}점`;
 type Draft = {
   form: FormState;
-  mseSelections: Record<string, string[]>;
+  mseSelections: MseFindings;
   scores: ScoreMap;
   bprsScores: ScoreMap;
   phqScores: ScoreMap;
@@ -57,7 +57,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const draftHasContent = (draft: Draft) =>
   Object.values(draft.form).some((value) => value.trim() !== "")
-  || Object.values(draft.mseSelections).some((selected) => selected.length > 0)
+  || Object.values(draft.mseSelections).some((findings) => Object.keys(findings).length > 0)
   || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores, draft.hamdScores]
     .some((scoreMap) => Object.values(scoreMap).some((score) => score !== undefined));
 
@@ -83,12 +83,19 @@ const readDraft = (): Draft | null => {
         if (typeof value === "string") form[key] = value;
       }
     }
-    const mseSelections: Record<string, string[]> = {};
+    const mseSelections: MseFindings = {};
     if (isRecord(parsed.mseSelections)) {
       for (const [key, value] of Object.entries(parsed.mseSelections)) {
+        const findings: Record<string, MseFinding> = {};
         if (Array.isArray(value)) {
-          mseSelections[key] = value.filter((item): item is string => typeof item === "string");
+          // 이전 버전은 체크한 항목만 배열로 저장했으므로 모두 있음(+)으로 옮깁니다.
+          for (const label of value) if (typeof label === "string") findings[label] = "present";
+        } else if (isRecord(value)) {
+          for (const [label, finding] of Object.entries(value)) {
+            if (finding === "present" || finding === "absent") findings[label] = finding;
+          }
         }
+        if (Object.keys(findings).length) mseSelections[key] = findings;
       }
     }
     return {
@@ -135,7 +142,10 @@ type BprsItem = {
   source: "언어적 보고" | "행동 관찰";
   definition: string;
 };
-type MseOption = { label: string; definition: string };
+type MseOption = { label: string; definition: string; example: string };
+// MSE 소견: 있음(+) / 없음(-). 항목이 없으면 미평가입니다.
+type MseFinding = "present" | "absent";
+type MseFindings = Record<string, Record<string, MseFinding>>;
 type MseSection = {
   key: string;
   title: string;
@@ -742,12 +752,15 @@ const MSE_SECTIONS: MseSection[] = [
     subtitle: "General description",
     definition: "체격, 복장과 위생, 눈맞춤 및 전반적인 인상을 관찰합니다.",
     options: [
-      { label: "Good hygiene", definition: "복장과 개인위생이 적절함" },
-      { label: "Poor hygiene", definition: "위생이나 복장 관리가 부족함" },
-      { label: "Obese / Thin build", definition: "비만하거나 마른 체형이 두드러짐" },
-      { label: "Poor eye contact", definition: "눈맞춤을 피하거나 거의 유지하지 못함" },
-      { label: "Guarded appearance", definition: "경계하고 방어적으로 보임" },
-      { label: "Depressed / Anxious look", definition: "표정과 자세에서 우울·불안이 관찰됨" },
+      { label: "Good hygiene", definition: "복장과 개인위생이 적절함", example: "깨끗한 옷차림, 머리·손톱이 정돈되어 있고 체취가 없음" },
+      { label: "Poor hygiene", definition: "위생이나 복장 관리가 부족함", example: "며칠 씻지 않은 듯한 체취, 얼룩진 옷, 헝클어진 머리" },
+      { label: "Obese / Thin build", definition: "비만하거나 마른 체형이 두드러짐", example: "복부 비만이 뚜렷하거나 광대뼈·쇄골이 드러날 정도로 마름" },
+      { label: "Poor eye contact", definition: "눈맞춤을 피하거나 거의 유지하지 못함", example: "면담 내내 바닥을 보거나 면담자의 시선을 피함" },
+      { label: "Guarded appearance", definition: "경계하고 방어적으로 보임", example: "팔짱을 낀 채 몸을 뒤로 빼고 면담자를 경계하듯 주시함" },
+      { label: "Depressed / Anxious look", definition: "표정과 자세에서 우울·불안이 관찰됨", example: "처진 어깨와 무표정, 또는 손을 떨며 굳은 표정" },
+      { label: "Looks older / younger than age", definition: "실제 나이에 비해 나이 들어 보이거나 어려 보임", example: "40대인데 60대로 보일 만큼 수척하고 주름이 깊음" },
+      { label: "Signs of injury / self-harm", definition: "외상, 자해 흉터, 주사 자국 등이 관찰됨", example: "손목의 평행한 베인 흉터, 팔의 멍과 주사 자국" },
+      { label: "Under physical restraint", definition: "보호대 등 신체 억제 상태에서 평가함", example: "흥분으로 양 손목 보호대를 착용한 상태에서 면담" },
     ],
   },
   {
@@ -757,12 +770,12 @@ const MSE_SECTIONS: MseSection[] = [
     subtitle: "Overt behavior and psychomotor activity",
     definition: "겉으로 드러나는 행동의 양과 속도, 운동성 변화를 평가합니다.",
     options: [
-      { label: "Psychomotor agitation", definition: "서성임·손 비빔 등 목적 없는 활동 증가" },
-      { label: "Psychomotor retardation", definition: "동작과 반응 시작이 전반적으로 느림" },
-      { label: "Hyperactivity", definition: "상황에 비해 활동량이 지나치게 많음" },
-      { label: "Stereotypy", definition: "목적 없는 동일 행동을 반복함" },
-      { label: "Tremor / Involuntary movement", definition: "떨림이나 불수의 운동이 관찰됨" },
-      { label: "Catatonic feature", definition: "강직·함구·기이한 자세 등 긴장성 소견" },
+      { label: "Psychomotor agitation", definition: "서성임·손 비빔 등 목적 없는 활동 증가", example: "앉았다 일어섰다를 반복하고 손을 계속 비빔" },
+      { label: "Psychomotor retardation", definition: "동작과 반응 시작이 전반적으로 느림", example: "질문 후 대답까지 수 초가 걸리고 걸음이 매우 느림" },
+      { label: "Hyperactivity", definition: "상황에 비해 활동량이 지나치게 많음", example: "진료실 안을 계속 돌아다니며 주변 물건을 만짐" },
+      { label: "Stereotypy", definition: "목적 없는 동일 행동을 반복함", example: "몸을 앞뒤로 흔드는 같은 동작을 목적 없이 반복함" },
+      { label: "Tremor / Involuntary movement", definition: "떨림이나 불수의 운동이 관찰됨", example: "양손 미세 떨림, 입 주위 불수의 운동(지연성 운동이상 의심)" },
+      { label: "Catatonic feature", definition: "강직·함구·기이한 자세 등 긴장성 소견", example: "들어 올린 팔을 수 분간 그대로 유지하고, 말을 걸어도 반응하지 않음" },
     ],
   },
   {
@@ -771,12 +784,12 @@ const MSE_SECTIONS: MseSection[] = [
     tabTitle: "Attitude",
     definition: "면담자와 평가 과정에 대한 협조성, 경계, 적대성을 봅니다.",
     options: [
-      { label: "Cooperative", definition: "면담에 자발적이고 적절하게 협조함" },
-      { label: "Defensive", definition: "자신을 보호하려 질문을 피하거나 최소화함" },
-      { label: "Guarded / Suspicious", definition: "의도를 의심하며 정보를 제한함" },
-      { label: "Non-cooperative", definition: "질문·검사·면담 요구에 응하지 않음" },
-      { label: "Hostile", definition: "분노·위협·적대적 태도가 드러남" },
-      { label: "Withdrawn", definition: "상호작용을 피하고 정서적으로 물러남" },
+      { label: "Cooperative", definition: "면담에 자발적이고 적절하게 협조함", example: "질문에 성실히 답하고 검사와 처치에 응함" },
+      { label: "Defensive", definition: "자신을 보호하려 질문을 피하거나 최소화함", example: "“별일 아니에요, 그냥 피곤해서요”라며 증상을 축소함" },
+      { label: "Guarded / Suspicious", definition: "의도를 의심하며 정보를 제한함", example: "“왜 그걸 물어보세요? 어디에 기록하는 거예요?”라고 되물음" },
+      { label: "Non-cooperative", definition: "질문·검사·면담 요구에 응하지 않음", example: "질문에 답하지 않고 활력징후 측정을 거부함" },
+      { label: "Hostile", definition: "분노·위협·적대적 태도가 드러남", example: "언성을 높이며 “당장 집에 보내 줘”라고 위협함" },
+      { label: "Withdrawn", definition: "상호작용을 피하고 정서적으로 물러남", example: "고개를 숙인 채 단답만 하고 대화를 이어가지 않음" },
     ],
   },
   {
@@ -784,13 +797,16 @@ const MSE_SECTIONS: MseSection[] = [
     title: "Speech",
     definition: "발화량, 속도, 음량, 유창성 및 반응 잠복기를 평가합니다.",
     options: [
-      { label: "Normal speech", definition: "속도·양·음량이 적절함" },
-      { label: "Decreased verbal productivity", definition: "말의 양이 적고 단답형 반응이 많음" },
-      { label: "Pressured speech", definition: "빠르고 멈추기 어려울 정도로 말이 많음" },
-      { label: "Slow / Latent response", definition: "말이 느리거나 대답까지 시간이 오래 걸림" },
-      { label: "Decreased tone / volume", definition: "목소리의 억양이나 음량이 감소함" },
-      { label: "Loud speech", definition: "상황에 비해 목소리가 지나치게 큼" },
-      { label: "Mutism", definition: "말할 수 있으나 거의 또는 전혀 말하지 않음" },
+      { label: "Normal speech", definition: "속도·양·음량이 적절함", example: "자연스러운 속도와 크기로 질문에 맞게 대답함" },
+      { label: "Decreased verbal productivity", definition: "말의 양이 적고 단답형 반응이 많음", example: "“네”, “몰라요” 등 한두 단어로만 대답함" },
+      { label: "Pressured speech", definition: "빠르고 멈추기 어려울 정도로 말이 많음", example: "끼어들 틈 없이 빠르게 말하고 중단시키기 어려움" },
+      { label: "Slow / Latent response", definition: "말이 느리거나 대답까지 시간이 오래 걸림", example: "질문 후 5초 이상 지나서야 대답을 시작함" },
+      { label: "Decreased tone / volume", definition: "목소리의 억양이나 음량이 감소함", example: "가까이 다가가야 들릴 만큼 작고 단조로운 목소리" },
+      { label: "Loud speech", definition: "상황에 비해 목소리가 지나치게 큼", example: "조용한 진료실에서도 복도까지 들리게 말함" },
+      { label: "Mutism", definition: "말할 수 있으나 거의 또는 전혀 말하지 않음", example: "의식은 명료하지만 질문에 전혀 말로 답하지 않음" },
+      { label: "Dysarthria", definition: "발음이 불분명하거나 어눌함. 신경학적·약물 원인을 고려함", example: "혀가 꼬인 듯 발음이 뭉개짐 (음주·약물 중독, 뇌졸중 감별)" },
+      { label: "Aphasia / Word-finding difficulty", definition: "말을 이해하거나 단어를 찾아 표현하는 데 장애가 있음", example: "물건 이름을 대지 못하고 “그거, 그 쓰는 거”라고 돌려 말함" },
+      { label: "Neologism", definition: "환자만 의미를 아는 새로운 단어를 만들어 씀", example: "“머리에 ‘뇌전파칩’이 들어와요”처럼 없는 단어를 반복해서 씀" },
     ],
   },
   {
@@ -799,15 +815,15 @@ const MSE_SECTIONS: MseSection[] = [
     subtitle: "Pervasive and sustained emotion",
     definition: "환자가 주관적으로 보고하는 지속적인 내적 감정 상태입니다.",
     options: [
-      { label: "Euthymic", definition: "뚜렷한 우울·고양 없이 안정된 기분" },
-      { label: "Depressed", definition: "지속적인 슬픔·의욕 저하·비관" },
-      { label: "Anxious", definition: "걱정과 두려움, 긴장이 지속됨" },
-      { label: "Angry / Irritable", definition: "분노가 있거나 쉽게 짜증이 남" },
-      { label: "Elated / Expansive / Euphoric", definition: "지나치게 고양되고 낙관적이며 들뜬 기분" },
-      { label: "Empty / Guilty", definition: "공허감이나 과도한 죄책감을 느낌" },
-      { label: "Hopeless / Futile", definition: "희망이 없고 어떤 노력도 소용없다고 느낌" },
-      { label: "Anhedonic", definition: "평소 즐기던 활동에서 즐거움을 느끼지 못함" },
-      { label: "Alexithymic", definition: "자신의 감정을 알아차리거나 표현하기 어려움" },
+      { label: "Euthymic", definition: "뚜렷한 우울·고양 없이 안정된 기분", example: "“기분은 평소랑 비슷해요”" },
+      { label: "Depressed", definition: "지속적인 슬픔·의욕 저하·비관", example: "“하루 종일 우울하고 아무 의욕이 없어요”" },
+      { label: "Anxious", definition: "걱정과 두려움, 긴장이 지속됨", example: "“무슨 일이 생길 것 같아서 계속 불안해요”" },
+      { label: "Angry / Irritable", definition: "분노가 있거나 쉽게 짜증이 남", example: "“사람들이 다 짜증 나요, 건드리면 터질 것 같아요”" },
+      { label: "Elated / Expansive / Euphoric", definition: "지나치게 고양되고 낙관적이며 들뜬 기분", example: "“요즘 기분이 날아갈 것 같아요, 뭐든 할 수 있어요”" },
+      { label: "Empty / Guilty", definition: "공허감이나 과도한 죄책감을 느낌", example: "“속이 텅 빈 것 같아요”, “다 제 잘못이에요”" },
+      { label: "Hopeless / Futile", definition: "희망이 없고 어떤 노력도 소용없다고 느낌", example: "“뭘 해도 나아지지 않을 거예요”" },
+      { label: "Anhedonic", definition: "평소 즐기던 활동에서 즐거움을 느끼지 못함", example: "“좋아하던 낚시도 이제 아무 재미가 없어요”" },
+      { label: "Alexithymic", definition: "자신의 감정을 알아차리거나 표현하기 어려움", example: "기분을 물으면 “잘 모르겠어요, 그냥 몸이 안 좋아요”라고만 함" },
     ],
   },
   {
@@ -816,14 +832,14 @@ const MSE_SECTIONS: MseSection[] = [
     subtitle: "Outward expression of inner experience",
     definition: "표정, 목소리, 몸짓으로 관찰되는 감정의 범위와 안정성입니다.",
     options: [
-      { label: "Full range", definition: "상황에 맞는 다양한 정서 표현" },
-      { label: "Restricted affect", definition: "정서 표현의 범위가 다소 제한됨" },
-      { label: "Blunted affect", definition: "정서 표현의 강도와 반응이 현저히 감소함" },
-      { label: "Flat affect", definition: "표정·목소리의 정서 표현이 거의 없음" },
-      { label: "Dysphoric", definition: "불쾌하고 괴로운 정서가 두드러짐" },
-      { label: "Irritable", definition: "쉽게 짜증 내는 정서 표현" },
-      { label: "Labile", definition: "정서가 빠르고 예측하기 어렵게 변함" },
-      { label: "Inappropriate / Incongruent", definition: "상황 또는 보고된 기분과 정서 표현이 맞지 않음" },
+      { label: "Full range", definition: "상황에 맞는 다양한 정서 표현", example: "웃을 때와 슬픈 이야기를 할 때 표정이 자연스럽게 달라짐" },
+      { label: "Restricted affect", definition: "정서 표현의 범위가 다소 제한됨", example: "표정 변화는 있으나 폭이 좁고 미소가 드묾" },
+      { label: "Blunted affect", definition: "정서 표현의 강도와 반응이 현저히 감소함", example: "가족의 죽음을 이야기할 때도 표정 변화가 미미함" },
+      { label: "Flat affect", definition: "표정·목소리의 정서 표현이 거의 없음", example: "면담 내내 표정과 억양의 변화가 거의 없음" },
+      { label: "Dysphoric", definition: "불쾌하고 괴로운 정서가 두드러짐", example: "찡그린 표정으로 괴로움을 호소하며 한숨을 자주 쉼" },
+      { label: "Irritable", definition: "쉽게 짜증 내는 정서 표현", example: "사소한 질문에도 인상을 쓰며 퉁명스럽게 답함" },
+      { label: "Labile", definition: "정서가 빠르고 예측하기 어렵게 변함", example: "웃다가 갑자기 울음을 터뜨리는 등 몇 분 사이에 정서가 급변함" },
+      { label: "Inappropriate / Incongruent", definition: "상황 또는 보고된 기분과 정서 표현이 맞지 않음", example: "자해 이야기를 하면서 웃음" },
     ],
   },
   {
@@ -832,14 +848,18 @@ const MSE_SECTIONS: MseSection[] = [
     tabTitle: "Thought form",
     definition: "사고의 속도·생산성·논리적 연결과 목표지향성을 평가합니다.",
     options: [
-      { label: "Coherent / Relevant", definition: "사고가 논리적이고 질문에 적절히 답함" },
-      { label: "Flight of ideas / Rapid thinking", definition: "연상에 따라 주제가 빠르게 이동함" },
-      { label: "Slow / Hesitant thinking", definition: "사고 진행이 느리거나 머뭇거림" },
-      { label: "Loose association", definition: "생각 사이의 논리적 연결이 약해짐" },
-      { label: "Tangential", definition: "질문의 핵심에 도달하지 않고 빗나감" },
-      { label: "Circumstantial", definition: "불필요한 세부를 거치지만 결국 핵심에 도달함" },
-      { label: "Thought blocking", definition: "말이나 생각의 흐름이 갑자기 멈춤" },
-      { label: "Distractibility", definition: "주변 자극에 쉽게 사고 흐름이 끊김" },
+      { label: "Coherent / Relevant", definition: "사고가 논리적이고 질문에 적절히 답함", example: "질문에 논리적으로 연결된 답을 함" },
+      { label: "Flight of ideas / Rapid thinking", definition: "연상에 따라 주제가 빠르게 이동함", example: "“병원 벽이 하얗네요… 하얀 눈… 스키장 사업을 하면…”처럼 연상을 따라 주제가 빠르게 바뀜" },
+      { label: "Slow / Hesitant thinking", definition: "사고 진행이 느리거나 머뭇거림", example: "생각을 정리하는 데 오래 걸리고 말하다 자주 멈춤" },
+      { label: "Loose association", definition: "생각 사이의 논리적 연결이 약해짐", example: "“밥을 먹었는데 하늘의 전파가 정부 번호라서요”처럼 생각 사이의 연결이 끊김" },
+      { label: "Tangential", definition: "질문의 핵심에 도달하지 않고 빗나감", example: "방문 이유를 물으면 어린 시절 이야기로 빠져 끝내 답하지 않음" },
+      { label: "Circumstantial", definition: "불필요한 세부를 거치지만 결국 핵심에 도달함", example: "긴 세부 설명을 거친 끝에 결국 질문에 답함" },
+      { label: "Thought blocking", definition: "말이나 생각의 흐름이 갑자기 멈춤", example: "말하던 도중 갑자기 멈추고 “무슨 말 하려 했는지 잊었어요”라고 함" },
+      { label: "Distractibility", definition: "주변 자극에 쉽게 사고 흐름이 끊김", example: "복도 소리나 모니터 알람에 매번 주의를 빼앗겨 대화가 끊김" },
+      { label: "Perseveration", definition: "질문이 바뀌어도 같은 단어나 생각을 반복함", example: "이름을 물어도 날짜를 물어도 계속 “병원이요”라고 답함" },
+      { label: "Clang association", definition: "뜻보다 소리의 비슷함에 따라 단어가 이어짐", example: "“밥, 법, 봅, 뱁… 법원에 가야 해요”" },
+      { label: "Word salad / Incoherence", definition: "단어나 구절이 의미 연결 없이 나열되어 이해할 수 없음", example: "“파란 시계 먹는 정부 하늘 계단 아니요”" },
+      { label: "Poverty of thought content", definition: "말의 양은 충분하지만 전달되는 정보가 거의 없음", example: "길게 말하지만 모호하고 반복적이어서 내용이 남지 않음" },
     ],
   },
   {
@@ -848,14 +868,23 @@ const MSE_SECTIONS: MseSection[] = [
     tabTitle: "Thought content",
     definition: "사고가 집중되는 주제와 망상·관계사고·자살사고 등을 확인합니다.",
     options: [
-      { label: "Preoccupation", definition: "특정 걱정이나 주제에 반복적으로 몰두함" },
-      { label: "Hopelessness / Worthlessness", definition: "미래 희망이나 자기 가치가 없다고 느낌" },
-      { label: "Self-blame / Regret", definition: "자신을 과도하게 탓하고 후회함" },
-      { label: "Delusion", definition: "근거가 없고 교정되지 않는 확고한 믿음" },
-      { label: "Idea of reference", definition: "무관한 사건이 자신과 관련 있다고 느낌" },
-      { label: "Ideas of influence", definition: "외부 힘이 자신의 생각·행동에 영향을 준다고 느낌" },
-      { label: "Suicidal ideation / plan", definition: "죽고 싶은 생각 또는 구체적 계획이 있음" },
-      { label: "Homicidal ideation / plan", definition: "타인을 해치려는 생각 또는 계획이 있음" },
+      { label: "Preoccupation", definition: "특정 걱정이나 주제에 반복적으로 몰두함", example: "무엇을 묻든 빚 문제 이야기로 계속 되돌아옴" },
+      { label: "Hopelessness / Worthlessness", definition: "미래 희망이나 자기 가치가 없다고 느낌", example: "“저는 아무 쓸모없는 사람이에요”" },
+      { label: "Self-blame / Regret", definition: "자신을 과도하게 탓하고 후회함", example: "“그때 제가 막았어야 했는데”라며 반복해서 자책함" },
+      { label: "Delusion", definition: "근거가 없고 교정되지 않는 확고한 믿음", example: "“이웃이 도청기로 저를 감시해요”라고 반박에도 확신함" },
+      { label: "Persecutory delusion", definition: "누군가 자신을 해치거나 감시·음모를 꾸민다는 확신", example: "“국정원이 저를 미행하고 음식에 독을 타요”" },
+      { label: "Grandiose delusion", definition: "특별한 능력·지위·사명을 지녔다는 확신", example: "“저는 신에게 선택받아 세계 경제를 구할 사람이에요”" },
+      { label: "Jealous delusion", definition: "배우자나 연인이 부정하다는 근거 없는 확신", example: "“아내가 바람을 피워요, 머리카락 방향이 바뀐 게 증거예요”" },
+      { label: "Somatic / Nihilistic delusion", definition: "신체 이상이 있거나 자신·세계가 존재하지 않는다는 확신", example: "“내장이 다 썩어 없어졌어요”, “저는 이미 죽었어요”" },
+      { label: "Erotomanic delusion", definition: "유명인 등 다른 사람이 자신을 사랑한다는 확신", example: "“그 가수가 방송에서 저에게 신호를 보내요”" },
+      { label: "Thought broadcasting / insertion / withdrawal", definition: "생각이 남에게 전해지거나, 외부에서 주입·탈취된다고 느낌", example: "“제 생각이 방송으로 다 퍼져요”, “누가 제 생각을 빼가요”" },
+      { label: "Idea of reference", definition: "무관한 사건이 자신과 관련 있다고 느낌", example: "“TV 뉴스가 제 이야기를 하고 있어요”" },
+      { label: "Ideas of influence", definition: "외부 힘이 자신의 생각·행동에 영향을 준다고 느낌", example: "“누군가 제 생각을 조종해서 몸을 움직이게 해요”" },
+      { label: "Obsession", definition: "원치 않는 생각이 반복해서 떠올라 불안을 일으킴. 본인도 불합리하다고 느낌", example: "“손에 균이 묻었을 것 같은 생각이 계속 떠올라 하루 50번 씻어요”" },
+      { label: "Overvalued idea", definition: "망상 수준은 아니지만 비합리적인 신념을 지나치게 고수함", example: "“이 건강식품만 먹으면 암이 낫는다”며 반박에 조금 흔들리면서도 고집함" },
+      { label: "Phobia", definition: "특정 대상·상황에 대한 비합리적이고 지속적인 두려움", example: "“엘리베이터를 타면 숨이 막혀서 15층을 계단으로 다녀요”" },
+      { label: "Suicidal ideation / plan", definition: "죽고 싶은 생각 또는 구체적 계획이 있음", example: "“약을 모아 두었어요, 주말에 먹으려고 했어요”" },
+      { label: "Homicidal ideation / plan", definition: "타인을 해치려는 생각 또는 계획이 있음", example: "“그 사람을 가만두지 않을 거예요, 칼도 준비했어요”" },
     ],
   },
   {
@@ -863,13 +892,16 @@ const MSE_SECTIONS: MseSection[] = [
     title: "Perceptual Disturbance",
     definition: "외부 자극과 맞지 않는 지각 경험 및 현실감의 변화를 확인합니다.",
     options: [
-      { label: "No perceptual disturbance", definition: "뚜렷한 지각 이상이 보고·관찰되지 않음" },
-      { label: "Auditory hallucination", definition: "외부 소리 없이 목소리나 소리를 들음" },
-      { label: "Visual hallucination", definition: "실제 자극 없이 사람이나 형상을 봄" },
-      { label: "Command hallucination", definition: "특정 행동을 지시하는 환청을 경험함" },
-      { label: "Illusion", definition: "실제 자극을 다른 것으로 잘못 지각함" },
-      { label: "Depersonalization", definition: "자신이 낯설거나 자신과 분리된 듯 느낌" },
-      { label: "Derealization", definition: "주변 세계가 비현실적이거나 낯설게 느껴짐" },
+      { label: "No perceptual disturbance", definition: "뚜렷한 지각 이상이 보고·관찰되지 않음", example: "환청·환시를 부인하고, 내적 자극에 반응하는 행동도 관찰되지 않음" },
+      { label: "Auditory hallucination", definition: "외부 소리 없이 목소리나 소리를 들음", example: "“아무도 없는데 제 욕을 하는 목소리가 들려요”" },
+      { label: "Visual hallucination", definition: "실제 자극 없이 사람이나 형상을 봄", example: "“방 구석에 검은 형체가 서 있어요” (섬망·물질 관련 시 흔함)" },
+      { label: "Command hallucination", definition: "특정 행동을 지시하는 환청을 경험함", example: "“죽으라고 시키는 목소리가 들려요”" },
+      { label: "Tactile hallucination", definition: "실제 자극 없이 피부에 무언가 닿거나 기어다니는 느낌", example: "“피부 밑에 벌레가 기어다녀요” (알코올 금단·자극제 중독 시 흔함)" },
+      { label: "Olfactory / Gustatory hallucination", definition: "실제로 없는 냄새나 맛을 느낌", example: "“어디서 고무 타는 냄새가 나요” (측두엽 뇌전증 등 기질적 원인 감별)" },
+      { label: "Responding to internal stimuli", definition: "환각을 보고하지 않아도 환각에 반응하는 듯한 행동이 관찰됨", example: "허공을 보며 혼잣말을 하거나 갑자기 고개를 돌려 대답함" },
+      { label: "Illusion", definition: "실제 자극을 다른 것으로 잘못 지각함", example: "벽의 얼룩을 사람 얼굴로 봄" },
+      { label: "Depersonalization", definition: "자신이 낯설거나 자신과 분리된 듯 느낌", example: "“제 몸이 제 것이 아닌 것 같아요”" },
+      { label: "Derealization", definition: "주변 세계가 비현실적이거나 낯설게 느껴짐", example: "“세상이 꿈속처럼 흐릿하고 가짜 같아요”" },
     ],
   },
   {
@@ -877,14 +909,31 @@ const MSE_SECTIONS: MseSection[] = [
     title: "Sensorium & Cognition",
     definition: "각성도, 지남력, 집중력·계산, 원격·최근·즉각 기억을 평가합니다.",
     options: [
-      { label: "Alertness intact", definition: "명료하게 깨어 있고 자극에 적절히 반응함" },
-      { label: "Drowsy / Fluctuating", definition: "졸리거나 의식 수준이 변동함" },
-      { label: "Orientation intact", definition: "시간·장소·사람을 정확히 파악함" },
-      { label: "Disoriented", definition: "시간·장소·사람 중 하나 이상을 틀림" },
-      { label: "Concentration intact", definition: "주의 집중과 간단한 계산이 가능함" },
-      { label: "Impaired concentration", definition: "주의를 유지하거나 계산하기 어려움" },
-      { label: "Memory intact", definition: "원격·최근·즉각 기억이 보존됨" },
-      { label: "Impaired memory", definition: "원격·최근·즉각 기억 중 저하가 확인됨" },
+      { label: "Alertness intact", definition: "명료하게 깨어 있고 자극에 적절히 반응함", example: "부르면 즉시 반응하고 면담 내내 깨어 있음" },
+      { label: "Drowsy / Fluctuating", definition: "졸리거나 의식 수준이 변동함", example: "면담 중 자꾸 졸고, 시간에 따라 명료도가 달라짐" },
+      { label: "Stupor / Obtunded", definition: "강한 자극에만 잠깐 반응함", example: "큰 소리로 부르거나 흔들어야 잠시 눈을 뜨고 곧 다시 잠듦" },
+      { label: "Orientation intact", definition: "시간·장소·사람을 정확히 파악함", example: "오늘 날짜, 이곳이 병원이라는 것, 동행한 사람을 정확히 말함" },
+      { label: "Disoriented", definition: "시간·장소·사람 중 하나 이상을 틀림", example: "병원을 집이라고 하거나 연도를 틀리게 말함" },
+      { label: "Concentration intact", definition: "주의 집중과 간단한 계산이 가능함", example: "100에서 7씩 연속 빼기를 5회 정확히 수행함" },
+      { label: "Impaired concentration", definition: "주의를 유지하거나 계산하기 어려움", example: "100-7 연속 빼기를 두 번째부터 틀리거나 요일 거꾸로 말하기를 못 함" },
+      { label: "Memory intact", definition: "원격·최근·즉각 기억이 보존됨", example: "단어 3개를 5분 뒤 모두 회상함" },
+      { label: "Impaired memory", definition: "원격·최근·즉각 기억 중 저하가 확인됨", example: "단어 3개 중 1개만 회상하거나 오늘 아침 일을 기억하지 못함" },
+      { label: "Abstraction intact", definition: "속담 풀이나 공통점 질문에 추상적으로 답함", example: "사과와 배의 공통점을 “과일”이라고 답함" },
+      { label: "Concrete thinking", definition: "추상적 의미를 파악하지 못하고 문자 그대로 해석함", example: "“돌다리도 두드려 보고 건너라”를 “다리가 무너질까 봐요”라고 풀이함" },
+      { label: "Fund of knowledge appropriate", definition: "교육 수준에 맞는 일반 상식을 갖추고 있음", example: "현 대통령이나 최근 주요 뉴스를 교육 수준에 맞게 답함" },
+    ],
+  },
+  {
+    key: "impulse",
+    title: "Impulse Control",
+    tabTitle: "Impulse control",
+    definition: "성적·공격적·기타 충동을 조절하는 능력을 면담 중 행동과 최근 병력으로 평가합니다.",
+    options: [
+      { label: "Impulse control intact", definition: "면담 중 충동적 행동 없이 스스로 조절함", example: "화가 나는 이야기에도 목소리를 낮추고 자리를 지킴" },
+      { label: "Impaired impulse control", definition: "충동을 참지 못하고 바로 행동으로 옮김", example: "질문 중 갑자기 일어나 문을 발로 차고 나가려 함" },
+      { label: "Aggressive behavior", definition: "사람이나 물건에 대한 공격적 행동", example: "응급실 도착 후 보안요원을 밀치고 의자를 던짐" },
+      { label: "Self-harm impulse", definition: "면담 중 또는 최근의 자해 충동이나 행동", example: "면담 도중 손톱으로 팔을 긁어 상처를 냄" },
+      { label: "Disinhibition", definition: "사회적으로 부적절한 말과 행동을 억제하지 못함", example: "처음 만난 간호사에게 성적인 농담을 반복함" },
     ],
   },
   {
@@ -892,10 +941,10 @@ const MSE_SECTIONS: MseSection[] = [
     title: "Insight",
     definition: "현재 증상과 질병, 치료 필요성에 대한 이해 수준입니다.",
     options: [
-      { label: "Good insight", definition: "증상과 질병을 이해하고 치료 필요성을 인정함" },
-      { label: "Partial insight", definition: "일부 문제는 인정하지만 원인·치료 이해가 제한됨" },
-      { label: "Poor insight", definition: "문제 인식이 매우 제한되고 치료 필요성을 부정함" },
-      { label: "No insight", definition: "질병과 증상의 존재를 전혀 인정하지 않음" },
+      { label: "Good insight", definition: "증상과 질병을 이해하고 치료 필요성을 인정함", example: "“우울증이 재발한 것 같아요, 치료받고 싶어요”" },
+      { label: "Partial insight", definition: "일부 문제는 인정하지만 원인·치료 이해가 제한됨", example: "“힘든 건 맞지만 약은 필요 없어요”" },
+      { label: "Poor insight", definition: "문제 인식이 매우 제한되고 치료 필요성을 부정함", example: "“가족이 과민 반응하는 거예요, 저는 멀쩡해요”" },
+      { label: "No insight", definition: "질병과 증상의 존재를 전혀 인정하지 않음", example: "“저는 아무 문제 없어요, 왜 여기 있어야 하죠?”" },
     ],
   },
   {
@@ -903,9 +952,20 @@ const MSE_SECTIONS: MseSection[] = [
     title: "Judgement",
     definition: "현실을 검토하고 안전하고 합리적인 결정을 내리는 능력입니다.",
     options: [
-      { label: "Intact judgement", definition: "상황과 결과를 고려해 적절한 결정을 내림" },
-      { label: "Partially impaired", definition: "일부 상황에서 결과 예측과 결정이 제한됨" },
-      { label: "Impaired judgement", definition: "위험과 결과를 고려한 합리적 결정이 어려움" },
+      { label: "Intact judgement", definition: "상황과 결과를 고려해 적절한 결정을 내림", example: "“오늘 혼자 있으면 위험할 것 같으니 보호자와 함께 있을게요”" },
+      { label: "Partially impaired", definition: "일부 상황에서 결과 예측과 결정이 제한됨", example: "치료가 필요하다는 것은 알지만 귀가 후에도 술을 계속 마시겠다고 함" },
+      { label: "Impaired judgement", definition: "위험과 결과를 고려한 합리적 결정이 어려움", example: "고열·탈수 상태인데도 수액을 거부하고 걸어서 귀가하겠다고 고집함" },
+    ],
+  },
+  {
+    key: "reliability",
+    title: "Reliability",
+    definition: "환자 진술을 얼마나 믿을 수 있는지 보호자 진술·기록과의 일치 여부로 평가합니다.",
+    options: [
+      { label: "Reliable", definition: "진술이 일관되고 보호자 진술·기록과 일치함", example: "복용 약과 입원력 진술이 의무기록과 일치함" },
+      { label: "Partially reliable", definition: "일부 진술이 맞지 않거나 축소·과장됨", example: "음주량을 “조금”이라고 하지만 보호자는 매일 소주 2병이라고 함" },
+      { label: "Unreliable", definition: "증상, 인지 저하 또는 의도 때문에 진술을 믿기 어려움", example: "혼돈 상태로 같은 질문에 매번 다른 답을 함" },
+      { label: "Collateral information obtained", definition: "보호자·경찰·이전 기록 등 다른 출처의 정보를 확인함", example: "동반한 배우자와 119 구급대원에게서 내원 경위를 확인함" },
     ],
   },
 ];
@@ -1074,7 +1134,7 @@ export default function Home() {
   const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
   const [ymrsScores, setYmrsScores] = useState<ScoreMap>(() => emptyScores(YMRS_ITEMS));
   const [hamdScores, setHamdScores] = useState<ScoreMap>(() => emptyScores(HAMD_ITEMS));
-  const [mseSelections, setMseSelections] = useState<Record<string, string[]>>({});
+  const [mseSelections, setMseSelections] = useState<MseFindings>({});
   const [activeMseSection, setActiveMseSection] = useState(MSE_SECTIONS[0].key);
   const [activeYmrsItem, setActiveYmrsItem] = useState(YMRS_ITEMS[0].code);
   const [activeHamdItem, setActiveHamdItem] = useState(HAMD_ITEMS[0].code);
@@ -1190,16 +1250,26 @@ export default function Home() {
   const setField = (key: string, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
-  const toggleMse = (key: string, label: string) =>
+  // 같은 소견을 다시 누르면 미평가로 돌아갑니다.
+  const setMseFinding = (sectionKey: string, label: string, finding: MseFinding) =>
     setMseSelections((current) => {
-      const selected = current[key] || [];
-      return {
-        ...current,
-        [key]: selected.includes(label)
-          ? selected.filter((item) => item !== label)
-          : [...selected, label],
-      };
+      const findings = { ...(current[sectionKey] || {}) };
+      if (findings[label] === finding) delete findings[label];
+      else findings[label] = finding;
+      return { ...current, [sectionKey]: findings };
     });
+
+  const markRemainingAbsent = (section: MseSection) =>
+    setMseSelections((current) => {
+      const findings = { ...(current[section.key] || {}) };
+      for (const option of section.options) findings[option.label] ??= "absent";
+      return { ...current, [section.key]: findings };
+    });
+
+  const clearMseSection = (sectionKey: string) =>
+    setMseSelections((current) => ({ ...current, [sectionKey]: {} }));
+
+  const mseAssessedCount = (sectionKey: string) => Object.keys(mseSelections[sectionKey] || {}).length;
 
   const panss = useMemo(() => {
     const group = (code: "P" | "N" | "G") =>
@@ -1267,7 +1337,8 @@ export default function Home() {
         : countStatus(patientRequired, 3),
       history: countStatus(HISTORY_FIELDS.filter(([key]) => filled(key)).length, HISTORY_FIELDS.length),
       mse: countStatus(
-        MSE_SECTIONS.filter((section) => mseSelections[section.key]?.length || filled(`mse_${section.key}`)).length,
+        MSE_SECTIONS.filter((section) =>
+          Object.keys(mseSelections[section.key] || {}).length > 0 || filled(`mse_${section.key}`)).length,
         MSE_SECTIONS.length,
       ),
       phq9: countStatus(phq.answered, phq.count),
@@ -1302,10 +1373,16 @@ export default function Home() {
       value("age") ? `${value("age")}세` : undefined,
     ].filter(Boolean).join(", ");
     const mseLines = MSE_SECTIONS.map((section) => {
-      const selected = mseSelections[section.key]?.join(", ");
+      const findings = mseSelections[section.key] || {};
+      // 있음(+)을 먼저, 확인한 없음(-)을 뒤에 적고 미평가 항목은 뺍니다.
+      const listed = (["present", "absent"] as const)
+        .flatMap((finding) => section.options
+          .filter((option) => findings[option.label] === finding)
+          .map((option) => `${option.label} ${finding === "present" ? "(+)" : "(-)"}`))
+        .join(", ");
       const description = value(`mse_${section.key}`);
-      if (!selected && !description) return undefined;
-      return `- ${section.title}: ${[selected, description].filter(Boolean).join(" / ")}`;
+      if (!listed && !description) return undefined;
+      return `- ${section.title}: ${[listed, description].filter(Boolean).join(" / ")}`;
     });
     const cssrsIdeationResponses = CSSRS_IDEATION_ITEMS
       .filter((item) => value(item.key))
@@ -1851,7 +1928,7 @@ export default function Home() {
                   onClick={() => setActiveMseSection(section.key)}
                 >
                   {section.tabTitle || section.title}
-                  {(mseSelections[section.key]?.length || form[`mse_${section.key}`]) && (
+                  {(mseAssessedCount(section.key) > 0 || form[`mse_${section.key}`]) && (
                     <span aria-label="기록됨">✓</span>
                   )}
                 </button>
@@ -1869,20 +1946,56 @@ export default function Home() {
                 </div>
                 <p>{activeMse.definition}</p>
               </div>
+              <div className="mse-toolbar">
+                <span>
+                  {mseAssessedCount(activeMse.key)}/{activeMse.options.length} 평가 · 누르지 않은 항목은 미평가로 요약에서 빠집니다
+                </span>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => markRemainingAbsent(activeMse)}
+                    disabled={mseAssessedCount(activeMse.key) === activeMse.options.length}
+                  >
+                    나머지 모두 없음(−)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => clearMseSection(activeMse.key)}
+                    disabled={mseAssessedCount(activeMse.key) === 0}
+                  >
+                    이 영역 지우기
+                  </button>
+                </div>
+              </div>
               <div className="mse-options">
                 {activeMse.options.map((option) => {
-                  const selected = mseSelections[activeMse.key]?.includes(option.label);
+                  const finding = mseSelections[activeMse.key]?.[option.label];
                   return (
-                    <button
-                      type="button"
-                      key={option.label}
-                      className={selected ? "selected" : ""}
-                      onClick={() => toggleMse(activeMse.key, option.label)}
-                      aria-pressed={selected}
-                    >
-                      <span className="check-mark">{selected ? "✓" : ""}</span>
-                      <span><b>{option.label}</b><small>{option.definition}</small></span>
-                    </button>
+                    <div className={`mse-option ${finding ?? ""}`} key={option.label}>
+                      <div className="mse-option-text">
+                        <b>{option.label}</b>
+                        <small>{option.definition}</small>
+                        <span className="mse-example"><em>예</em>{option.example}</span>
+                      </div>
+                      <div className="mse-finding" role="group" aria-label={`${option.label} 소견`}>
+                        <button
+                          type="button"
+                          className="present"
+                          aria-pressed={finding === "present"}
+                          onClick={() => setMseFinding(activeMse.key, option.label, "present")}
+                        >
+                          + 있음
+                        </button>
+                        <button
+                          type="button"
+                          className="absent"
+                          aria-pressed={finding === "absent"}
+                          onClick={() => setMseFinding(activeMse.key, option.label, "absent")}
+                        >
+                          − 없음
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
