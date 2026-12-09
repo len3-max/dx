@@ -1385,6 +1385,8 @@ export default function Home() {
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
   const [ddxCategory, setDdxCategory] = useState<DdxCategory | "all">("all");
   const [ddxSymptom, setDdxSymptom] = useState<DdxSymptom | null>(null);
+  // 질환 카드 펼침 여부. 직접 펼치거나 접기 전에는 '의심'으로 표시한 질환만 펼쳐 보입니다.
+  const [ddxExpanded, setDdxExpanded] = useState<Record<string, boolean>>({});
   // 척도별 펼침 여부. 직접 펼치거나 접기 전에는 평가를 시작한 척도만 펼쳐 보입니다.
   const [scaleExpanded, setScaleExpanded] = useState<Record<string, boolean>>({});
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -1504,6 +1506,8 @@ export default function Home() {
   const visibleDdx = DDX_CONDITIONS.filter((condition) =>
     (ddxCategory === "all" || condition.category === ddxCategory)
     && (!ddxSymptom || condition.symptoms.includes(ddxSymptom)));
+  const isDdxOpen = (code: string) => ddxExpanded[code] ?? form[`ddx_${code}`] === "suspected";
+  const allDdxOpen = visibleDdx.length > 0 && visibleDdx.every((condition) => isDdxOpen(condition.code));
   const setMseFinding = (sectionKey: string, label: string, finding: MseFinding) =>
     setMseSelections((current) => {
       const findings = { ...(current[sectionKey] || {}) };
@@ -1926,6 +1930,7 @@ export default function Home() {
     setActiveGroup("P");
     setDdxCategory("all");
     setDdxSymptom(null);
+    setDdxExpanded({});
     setScaleExpanded({});
     setCopyState("idle");
     window.requestAnimationFrame(() =>
@@ -2683,7 +2688,7 @@ export default function Home() {
                 <h3>기질적 원인 시사 소견</h3>
                 <p>하나라도 있으면 일차성 정신질환으로 단정하기 전에 의학적 원인을 먼저 배제합니다.</p>
               </div>
-              <div className="mse-options">
+              <div className="mse-options ddx-flags">
                 {DDX_RED_FLAGS.map((flag) => {
                   const finding = form[`ddxFlag_${flag.key}`];
                   return (
@@ -2772,13 +2777,25 @@ export default function Home() {
                   </button>
                 ))}
               </div>
-              <p className="ddx-count">{visibleDdx.length}개 질환{ddxSymptom ? ` · ${DDX_SYMPTOMS.find((symptom) => symptom.key === ddxSymptom)?.label} 양상을 보일 수 있는 질환만 표시` : ""}</p>
+              <div className="ddx-count">
+                <p>{visibleDdx.length}개 질환{ddxSymptom ? ` · ${DDX_SYMPTOMS.find((symptom) => symptom.key === ddxSymptom)?.label} 양상을 보일 수 있는 질환만 표시` : ""}</p>
+                <button
+                  type="button"
+                  onClick={() => setDdxExpanded((current) => ({
+                    ...current,
+                    ...Object.fromEntries(visibleDdx.map((condition) => [condition.code, !allDdxOpen])),
+                  }))}
+                >
+                  {allDdxOpen ? "모두 접기" : "모두 펼치기"}
+                </button>
+              </div>
               <div className="ddx-list">
                 {visibleDdx.map((condition) => {
                   const status = form[`ddx_${condition.code}`];
                   const category = DDX_CATEGORIES.find((item) => item.key === condition.category);
+                  const open = isDdxOpen(condition.code);
                   return (
-                    <article className={`ddx-card ${status ?? ""}`} key={condition.code}>
+                    <article className={`ddx-card ${status ?? ""} ${open ? "open" : ""}`} key={condition.code}>
                       <header>
                         <div>
                           <em>{category?.title}</em>
@@ -2805,12 +2822,30 @@ export default function Home() {
                         </div>
                       </header>
                       <p className="ddx-mimic"><b>이렇게 오인됩니다</b>{condition.mimics}</p>
-                      <div className="ddx-clues">
-                        <b>감별 포인트</b>
-                        <ul>{condition.clues.map((clue) => <li key={clue}>{clue}</li>)}</ul>
-                      </div>
-                      <p className="ddx-workup"><b>권장 검사</b>{condition.workup}</p>
-                      {condition.caution && <p className="ddx-caution"><span aria-hidden="true">!</span>{condition.caution}</p>}
+                      <button
+                        type="button"
+                        className={`ddx-more ${open ? "expanded" : ""}`}
+                        aria-expanded={open}
+                        aria-controls={`ddx-detail-${condition.code}`}
+                        onClick={() => setDdxExpanded((current) => ({ ...current, [condition.code]: !open }))}
+                      >
+                        <span>
+                          <span className="ddx-more-long">{open ? "감별 포인트 접기" : `감별 포인트 ${condition.clues.length}개 · 권장 검사`}</span>
+                          <span className="ddx-more-short">{open ? "접기" : "자세히"}</span>
+                          {!open && condition.caution && <i>주의</i>}
+                        </span>
+                        <span aria-hidden="true">⌄</span>
+                      </button>
+                      {open && (
+                        <div className="ddx-detail" id={`ddx-detail-${condition.code}`}>
+                          <div className="ddx-clues">
+                            <b>감별 포인트</b>
+                            <ul>{condition.clues.map((clue) => <li key={clue}>{clue}</li>)}</ul>
+                          </div>
+                          <p className="ddx-workup"><b>권장 검사</b>{condition.workup}</p>
+                          {condition.caution && <p className="ddx-caution"><span aria-hidden="true">!</span>{condition.caution}</p>}
+                        </div>
+                      )}
                     </article>
                   );
                 })}

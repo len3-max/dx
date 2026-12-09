@@ -1050,7 +1050,7 @@ footer span { color: #d6e7f8; }
 .ddx-tabs button.active { border-bottom-color: #168dcc; color: #1956a2; }
 .ddx-tabs button span { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e3eef8; color: #1956a2; font-size: 12px; }
 .ddx-count { margin: 0 0 10px; color: #56687a; font-size: 13px; }
-.ddx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ddx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
 .ddx-card { min-width: 0; padding: 16px; border: 1px solid #d7e2ec; border-radius: 10px; background: #fbfdff; display: grid; align-content: start; gap: 10px; transition: border-color .16s, background .16s, box-shadow .16s; }
 .ddx-card.suspected { border-color: #bd5722; background: #fff5ee; box-shadow: inset 4px 0 0 #bd5722; }
 .ddx-card.excluded { border-color: #9fb9d3; background: #f3f7fb; box-shadow: inset 4px 0 0 #7d98b3; }
@@ -1065,10 +1065,48 @@ footer span { color: #d6e7f8; }
 .ddx-card .ddx-caution { display: flex; gap: 8px; padding: 8px 10px; border-radius: 8px; background: #fff2e9; color: #79462c; }
 .ddx-caution > span { flex: 0 0 18px; height: 18px; border-radius: 50%; background: #c55110; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 2px; }
 .ddx-chips button:focus-visible, .ddx-symptom-filter button:focus-visible, .ddx-tabs button:focus-visible { outline: 2px solid #1956a2; outline-offset: 2px; }
-@media (max-width: 900px) {
+.ddx-count { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.ddx-count p { margin: 0; color: #56687a; font-size: 13px; }
+.ddx-count button { flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid #c8dbe9; border-radius: 8px; background: white; color: #1956a2; font-size: 13px; font-weight: 800; }
+.ddx-count button:hover { border-color: #1956a2; background: #eef6fd; }
+.ddx-card .ddx-more { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #d7e2ec; border-radius: 8px; background: white; color: #1956a2; font-size: 13px; font-weight: 800; text-align: left; }
+.ddx-card .ddx-more:hover { border-color: #1956a2; background: #eef6fd; }
+.ddx-more > span:first-child { display: flex; align-items: center; gap: 8px; }
+.ddx-more i { padding: 1px 7px; border-radius: 999px; background: #fff2e9; color: #a8481b; font-size: 12px; font-style: normal; }
+.ddx-more > span:last-child { font-size: 16px; transition: transform .16s; }
+.ddx-more.expanded > span:last-child { transform: rotate(180deg); }
+.ddx-detail { display: grid; gap: 10px; }
+.ddx-card header span { font-size: 13px; }
+.ddx-card header em { font-size: 12.5px; }
+.ddx-count button:focus-visible, .ddx-more:focus-visible { outline: 2px solid #1956a2; outline-offset: 2px; }
+/* 기질적 원인 시사 소견: 작은 화면에서도 버튼을 문장 오른쪽에 두어 세로 길이를 줄입니다. */
+.ddx-flags .mse-option { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.ddx-flags .mse-finding button { min-width: 56px; }
+@media (max-width: 640px) {
   .ddx-list { grid-template-columns: 1fr; }
   .ddx-block { padding: 16px; }
+  .ddx-tabs { flex-wrap: wrap; overflow-x: visible; }
+  .ddx-tabs button { flex: 1 1 auto; min-height: 42px; padding: 0 12px; }
+  .ddx-flags { gap: 6px; }
+  .ddx-flags .mse-option { padding: 10px; gap: 8px; }
+  .ddx-flags .mse-finding { grid-template-columns: 1fr; }
 }
+.ddx-more-short { display: none; }
+/* 작은 화면: 접힌 카드는 질환명과 [의심][배제][자세히] 한 줄만 보여 줍니다. */
 @media (max-width: 560px) {
-  .ddx-card header { grid-template-columns: 1fr; }
+  .ddx-card { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 6px; padding: 12px; }
+  .ddx-card header { display: contents; }
+  .ddx-card header > div:first-child { grid-column: 1 / -1; }
+  .ddx-card header .mse-finding { grid-column: 1; grid-template-columns: 1fr 1fr; }
+  .ddx-card .ddx-more { grid-column: 2; width: auto; padding: 0 10px; }
+  .ddx-card .ddx-mimic, .ddx-card .ddx-detail { grid-column: 1 / -1; grid-row: 3; }
+  .ddx-card .ddx-detail { grid-row: 4; }
+  .ddx-card:not(.open) .ddx-mimic { display: none; }
+  .ddx-more-long { display: none; }
+  .ddx-more-short { display: inline; }
+}
+/* 터치 화면: 누르기 쉬운 크기(44px 이상) */
+@media (pointer: coarse), (max-width: 1024px) {
+  #ddx button { min-height: 44px; }
+  .ddx-flags .mse-finding button { min-height: 44px; }
 }

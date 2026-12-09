@@ -17,7 +17,7 @@ export const DDX_SYMPTOMS: Array<{ key: DdxSymptom; label: string }> = [
 export type DdxCategory = "neuro" | "medical" | "infection" | "substance";
 
 export const DDX_CATEGORIES: Array<{ key: DdxCategory; title: string; subtitle: string }> = [
-  { key: "neuro", title: "신경과", subtitle: "Neurology" },
+  { key: "neuro", title: "정신과/신경과", subtitle: "Psychiatry / Neurology" },
   { key: "medical", title: "내과·내분비·대사", subtitle: "Internal medicine" },
   { key: "infection", title: "감염·면역", subtitle: "Infection / Immune" },
   { key: "substance", title: "약물·물질", subtitle: "Drug / Toxic" },
