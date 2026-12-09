@@ -1021,3 +1021,12 @@ footer span { color: #d6e7f8; }
 /* 배지 안쪽 글자는 메뉴 번호 색(연하늘)이 아니라 배지 글자색을 따름 */
 .side-nav nav .nav-badge span,
 .mobile-section-nav button .nav-badge span { color: inherit; font: inherit; }
+
+/* 키보드 빠른 입력 안내: 마우스·키보드가 있는 기기에서만 표시 */
+.keyboard-hint { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.keyboard-hint b { margin-right: 4px; color: #1956a2; font-size: 12px; font-weight: 800; }
+.keyboard-hint kbd, .keyboard-hint-inline kbd { min-width: 22px; padding: 1px 6px; border: 1px solid #c3d2df; border-bottom-width: 2px; border-radius: 5px; background: #f6f9fc; color: #22364a; font: 700 12px/1.5 inherit; font-family: inherit; text-align: center; }
+.keyboard-hint-inline { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+@media (hover: none), (pointer: coarse) {
+  .keyboard-hint, .keyboard-hint-inline { display: none; }
+}

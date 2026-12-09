@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 type FormState = Record<string, string>;
 type ScoreMap = Record<string, number | undefined>;
@@ -31,6 +31,54 @@ const toggleScore = (code: string, score: number) => (current: ScoreMap): ScoreM
   ...current,
   [code]: current[code] === score ? undefined : score,
 });
+
+// 키보드 빠른 입력: 점수 묶음([data-score-group])끼리 포커스를 옮깁니다.
+// 같은 목록([data-score-list]) 안에서만 이동합니다.
+const focusScoreGroup = (from: HTMLElement, offset: number) => {
+  const group = from.closest<HTMLElement>("[data-score-group]");
+  const list = group?.closest<HTMLElement>("[data-score-list]");
+  if (!group || !list) return false;
+  const groups = Array.from(list.querySelectorAll<HTMLElement>("[data-score-group]"));
+  const target = groups[groups.indexOf(group) + offset];
+  if (!target) return false;
+  const button =
+    target.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"]') ??
+    target.querySelector<HTMLElement>("button");
+  button?.focus();
+  button?.scrollIntoView({ block: "nearest" });
+  return true;
+};
+
+const isPlainKey = (event: KeyboardEvent) =>
+  !event.altKey && !event.ctrlKey && !event.metaKey;
+
+// 숫자키로 점수를 입력하고 다음 문항으로, ↑/↓로 문항 이동, Delete·Backspace로 지웁니다.
+// 같은 숫자를 다시 눌러도 점수를 지우지 않고 다음 문항으로 넘어갑니다.
+const handleScoreListKey = (
+  event: KeyboardEvent<HTMLElement>,
+  allowed: readonly number[],
+  current: number | undefined,
+  toggle: (score: number) => void,
+) => {
+  if (!isPlainKey(event)) return;
+  const target = event.target as HTMLElement;
+  if (/^[0-9]$/.test(event.key)) {
+    const score = Number(event.key);
+    if (!allowed.includes(score)) return;
+    event.preventDefault();
+    if (current !== score) toggle(score);
+    focusScoreGroup(target, 1);
+  } else if (event.key === "Delete" || event.key === "Backspace") {
+    if (current === undefined) return;
+    event.preventDefault();
+    toggle(current);
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (focusScoreGroup(target, event.key === "ArrowDown" ? 1 : -1)) event.preventDefault();
+  }
+};
+
+const PHQ_SCORES = [0, 1, 2, 3] as const;
+const SEVEN_POINT_SCORES = [1, 2, 3, 4, 5, 6, 7] as const;
 
 const scaleSummary = (progress: ScaleProgress, interpretation?: string) =>
   !progress.started
@@ -2044,7 +2092,8 @@ export default function Home() {
                   <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
                   <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
                 </div>
-                <div className="phq-list">
+                <KeyboardHint keys="0–3" moveKeys="↑ ↓" />
+                <div className="phq-list" data-score-list>
                   {PHQ_ITEMS.map((item, index) => (
                     <div className={`phq-row ${item.code === "PHQ9" ? "safety-item" : ""}`} key={item.code}>
                       <span className="scale-item-number">{index + 1}</span>
@@ -2052,7 +2101,17 @@ export default function Home() {
                         <b>{item.question}</b>
                         {item.code === "PHQ9" && <small>양성 응답 시 응급 위험도 평가에서 자살사고와 안전계획을 이어서 확인하세요.</small>}
                       </div>
-                      <div className="phq-options" role="radiogroup" aria-label={`${index + 1}번 문항`}>
+                      <div
+                        className="phq-options"
+                        role="radiogroup"
+                        aria-label={`${index + 1}번 문항`}
+                        data-score-group
+                        onKeyDown={(event) =>
+                          handleScoreListKey(event, PHQ_SCORES, phqScores[item.code], (score) =>
+                            setPhqScores(toggleScore(item.code, score)),
+                          )
+                        }
+                      >
                         {PHQ_OPTIONS.map((option) => {
                           const selected = phqScores[item.code] === option.score;
                           return (
@@ -2201,7 +2260,8 @@ export default function Home() {
                     <button type="button" key={group} className={activeGroup === group ? "active" : ""} onClick={() => setActiveGroup(group)}>{label}</button>
                   ))}
                 </div>
-                <div className="panss-list">
+                <KeyboardHint keys="1–7" moveKeys="↑ ↓" />
+                <div className="panss-list" data-score-list>
                   {PANSS_ITEMS.filter((item) => item.group === activeGroup).map((item) => (
                     <div className="panss-row" key={item.code}>
                       <span className={`code code-${item.group.toLowerCase()}`}>{item.code}</span>
@@ -2213,8 +2273,18 @@ export default function Home() {
                           <span>{item.example}</span>
                         </details>
                       </div>
-                      <div className="score-buttons" aria-label={`${item.code} ${item.name} 점수`}>
-                        {[1, 2, 3, 4, 5, 6, 7].map((score) => (
+                      <div
+                        className="score-buttons"
+                        role="group"
+                        aria-label={`${item.code} ${item.name} 점수`}
+                        data-score-group
+                        onKeyDown={(event) =>
+                          handleScoreListKey(event, SEVEN_POINT_SCORES, scores[item.code], (score) =>
+                            setScores(toggleScore(item.code, score)),
+                          )
+                        }
+                      >
+                        {SEVEN_POINT_SCORES.map((score) => (
                           <button type="button" key={score} className={scores[item.code] === score ? "selected" : ""} aria-pressed={scores[item.code] === score} onClick={() => setScores(toggleScore(item.code, score))}>{score}</button>
                         ))}
                       </div>
@@ -2243,7 +2313,8 @@ export default function Home() {
                   <span>1 없음</span><span>2 매우 경함</span><span>3 경함</span>
                   <span>4 중등도</span><span>5 약간 심함</span><span>6 심함</span><span>7 매우 심함</span>
                 </div>
-                <div className="panss-list bprs-list">
+                <KeyboardHint keys="1–7" moveKeys="↑ ↓" />
+                <div className="panss-list bprs-list" data-score-list>
                   {BPRS_ITEMS.map((item) => (
                     <div className="panss-row" key={item.code}>
                       <span className="code code-b">{item.code}</span>
@@ -2254,8 +2325,18 @@ export default function Home() {
                         </div>
                         <p>{item.definition}</p>
                       </div>
-                      <div className="score-buttons" aria-label={`${item.code} ${item.name} 점수`}>
-                        {[1, 2, 3, 4, 5, 6, 7].map((score) => (
+                      <div
+                        className="score-buttons"
+                        role="group"
+                        aria-label={`${item.code} ${item.name} 점수`}
+                        data-score-group
+                        onKeyDown={(event) =>
+                          handleScoreListKey(event, SEVEN_POINT_SCORES, bprsScores[item.code], (score) =>
+                            setBprsScores(toggleScore(item.code, score)),
+                          )
+                        }
+                      >
+                        {SEVEN_POINT_SCORES.map((score) => (
                           <button
                             type="button"
                             key={score}
@@ -2366,6 +2447,9 @@ function AnchoredScale({
   const previous = items[activeIndex - 1];
   const next = items[activeIndex + 1];
   const tabsRef = useRef<HTMLDivElement>(null);
+  const anchorsRef = useRef<HTMLDivElement>(null);
+  // 키보드로 문항을 바꾼 경우에만 새 문항의 점수 버튼으로 포커스를 옮깁니다.
+  const focusAnchorsOnChange = useRef(false);
   const scoreLabel = (code: string) =>
     scores[code] === undefined ? "미평가" : `${scores[code]}점`;
 
@@ -2379,6 +2463,52 @@ function AnchoredScale({
     container.scrollTo({ left: left - (container.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
   }, [active.code]);
 
+  useEffect(() => {
+    if (!focusAnchorsOnChange.current) return;
+    focusAnchorsOnChange.current = false;
+    const anchors = anchorsRef.current;
+    const button =
+      anchors?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? anchors?.querySelector<HTMLElement>("button");
+    button?.focus({ preventScroll: true });
+  }, [active.code]);
+
+  const moveTo = (item: AnchoredItem | undefined) => {
+    if (!item) return;
+    focusAnchorsOnChange.current = true;
+    onActiveChange(item.code);
+  };
+
+  // 숫자키로 점수, ←/→로 문항 이동, Delete·Backspace로 지우기.
+  // 탭 목록에서는 ←/→가 탭 이동이므로 포커스를 점수 버튼으로 옮기지 않습니다.
+  const handlePanelKey = (event: KeyboardEvent<HTMLElement>) => {
+    if (!isPlainKey(event)) return;
+    const current = scores[active.code];
+    if (/^[0-9]$/.test(event.key)) {
+      const score = Number(event.key);
+      if (!active.anchors.some((anchor) => anchor.score === score)) return;
+      event.preventDefault();
+      if (current !== score) onScore(active.code, score);
+      if (next) moveTo(next);
+      else anchorsRef.current?.querySelector<HTMLElement>(`[data-score="${score}"]`)?.focus();
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      if (current === undefined) return;
+      event.preventDefault();
+      onScore(active.code, current);
+    } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      const target = event.key === "ArrowRight" ? next : previous;
+      if (!target) return;
+      event.preventDefault();
+      if ((event.target as HTMLElement).closest('[role="tablist"]')) {
+        onActiveChange(target.code);
+        requestAnimationFrame(() =>
+          tabsRef.current?.querySelector<HTMLElement>(`[data-code="${target.code}"]`)?.focus(),
+        );
+      } else {
+        moveTo(target);
+      }
+    }
+  };
+
   const selectScore = (score: number) => {
     const isNewSelection = scores[active.code] !== score;
     onScore(active.code, score);
@@ -2388,7 +2518,7 @@ function AnchoredScale({
 
   return (
     <>
-      <div className="ymrs-tabs" role="tablist" aria-label={`${scaleName} 세부 항목`} ref={tabsRef}>
+      <div className="ymrs-tabs" role="tablist" aria-label={`${scaleName} 세부 항목`} ref={tabsRef} onKeyDown={handlePanelKey}>
         {items.map((item, index) => (
           <button
             type="button"
@@ -2406,7 +2536,7 @@ function AnchoredScale({
           </button>
         ))}
       </div>
-      <article className="ymrs-panel" id={`${idPrefix}-panel-${active.code}`} role="tabpanel">
+      <article className="ymrs-panel" id={`${idPrefix}-panel-${active.code}`} role="tabpanel" onKeyDown={handlePanelKey}>
         <div className="ymrs-panel-heading">
           <div>
             <span>{active.code}</span>
@@ -2432,7 +2562,7 @@ function AnchoredScale({
           <h4>점수 선택</h4>
           <span>해당 항목의 지난 한 주 중 가장 심한 상태를 기준으로 선택</span>
         </div>
-        <div className="ymrs-anchors">
+        <div className="ymrs-anchors" ref={anchorsRef}>
           {active.anchors.map((anchor) => {
             const selected = scores[active.code] === anchor.score;
             return (
@@ -2441,6 +2571,7 @@ function AnchoredScale({
                 className={selected ? "selected" : ""}
                 aria-pressed={selected}
                 key={anchor.score}
+                data-score={anchor.score}
                 onClick={() => selectScore(anchor.score)}
               >
                 <strong>{anchor.score}</strong>
@@ -2450,16 +2581,28 @@ function AnchoredScale({
           })}
         </div>
         <div className="scale-stepper">
-          <button type="button" onClick={() => previous && onActiveChange(previous.code)} disabled={!previous}>
+          <button type="button" onClick={() => previous && onActiveChange(previous.code)} disabled={!previous} aria-keyshortcuts="ArrowLeft">
             ← 이전 문항
           </button>
-          <span>{activeIndex + 1} / {items.length} · 점수를 고르면 다음 문항으로 넘어갑니다</span>
-          <button type="button" onClick={() => next && onActiveChange(next.code)} disabled={!next}>
+          <span>
+            {activeIndex + 1} / {items.length} · 점수를 고르면 다음 문항으로 넘어갑니다
+            <small className="keyboard-hint-inline">숫자키 점수 · <kbd>←</kbd> <kbd>→</kbd> 문항 이동</small>
+          </span>
+          <button type="button" onClick={() => next && onActiveChange(next.code)} disabled={!next} aria-keyshortcuts="ArrowRight">
             다음 문항 →
           </button>
         </div>
       </article>
     </>
+  );
+}
+
+function KeyboardHint({ keys, moveKeys }: { keys: string; moveKeys: string }) {
+  return (
+    <p className="keyboard-hint">
+      <b>키보드</b>
+      점수 버튼에 포커스한 뒤 <kbd>{keys}</kbd> 점수 입력 · <kbd>{moveKeys}</kbd> 문항 이동 · <kbd>Delete</kbd> 지우기
+    </p>
   );
 }
 
