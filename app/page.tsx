@@ -1055,11 +1055,11 @@ const HISTORY_FIELDS = [
 
 const sections = [
   ["patient", "환자 정보"],
+  ["risk", "위험도"],
   ["history", "병력"],
   ["mse", "정신상태검사"],
   ["phq9", "PHQ-9"],
   ["hamd", "HAM-D"],
-  ["risk", "위험도"],
   ["ymrs", "YMRS"],
   ["panss", "PANSS"],
   ["bprs", "BPRS"],
@@ -1565,29 +1565,18 @@ export default function Home() {
         </div>
       </nav>
 
-      <section className="support-banner" aria-labelledby="support-banner-title">
-        <div className="support-banner-inner">
-          <div className="support-banner-title" id="support-banner-title">
-            <span>365일 · 24시간</span>
-            <strong>상담 서비스</strong>
-          </div>
-          <div className="support-call-list">
-            <a className="support-call mental" href="tel:15770199" aria-label="정신건강위기 상담전화 1577-0199로 전화하기">
-              <span>정신건강위기상담전화</span>
-              <strong>1577-0199</strong>
-              <small>전화 연결</small>
-            </a>
-            <a className="support-call suicide" href="tel:109" aria-label="자살예방 상담전화 109로 전화하기">
-              <span>자살예방상담전화</span>
-              <strong>109</strong>
-              <small>전화 연결</small>
-            </a>
-            <a className="support-call bereaved" href="tel:01027600199" aria-label="제주 자살유족 원스톱서비스 010-2760-0199로 전화하기">
-              <span>자살유족 원스톱서비스 <em>제주</em></span>
-              <strong>010-2760-0199</strong>
-              <small>전화 연결</small>
-            </a>
-          </div>
+      <section className="crisis-strip" aria-label="24시간 상담전화">
+        <div className="crisis-strip-inner">
+          <b>24시간 상담전화</b>
+          <a className="crisis-call mental" href="tel:15770199" aria-label="정신건강위기 상담전화 1577-0199로 전화하기">
+            <span>정신건강위기</span><strong>1577-0199</strong>
+          </a>
+          <a className="crisis-call suicide" href="tel:109" aria-label="자살예방 상담전화 109로 전화하기">
+            <span>자살예방</span><strong>109</strong>
+          </a>
+          <a className="crisis-call bereaved" href="tel:01027600199" aria-label="제주 자살유족 원스톱서비스 010-2760-0199로 전화하기">
+            <span>자살유족 원스톱 · 제주</span><strong>010-2760-0199</strong>
+          </a>
         </div>
       </section>
 
@@ -1611,14 +1600,6 @@ export default function Home() {
         </aside>
 
         <div className="content">
-          <section className="hero">
-            <div>
-              <div className="eyebrow">EMERGENCY PSYCHIATRY</div>
-              <h2>ER PSY Note</h2>
-            </div>
-            <p>필수 임상정보와 정신상태검사, PHQ-9·HAM-D·YMRS·PANSS·BPRS를 구조화해 기록한 뒤 진료기록용 텍스트로 복사할 수 있습니다.</p>
-          </section>
-
           <Section id="patient" number="01" title="환자 정보" description="환자 식별 정보와 평가 시점을 기록합니다.">
             <div className="field-grid patient-grid">
               <Field label="이름" required>
@@ -1649,178 +1630,7 @@ export default function Home() {
             </div>
           </Section>
 
-          <Section id="history" number="02" title="병력" description="현재 문제의 시간적 흐름과 관련 배경을 구체적으로 기록합니다.">
-            <div className="stack">
-              {HISTORY_FIELDS.map(([key, label, placeholder, rows]) => (
-                <Field key={key} label={label}>
-                  <textarea rows={rows} value={form[key] || ""} onChange={(e) => setField(key, e.target.value)} placeholder={placeholder} />
-                </Field>
-              ))}
-            </div>
-          </Section>
-
-          <Section id="mse" number="03" title="Mental Status Examination" description="면담 중 관찰한 소견을 선택하고, 필요한 내용을 추가로 기술합니다.">
-            <div className="mse-tabs" role="tablist" aria-label="정신상태검사 세부 항목">
-              {MSE_SECTIONS.map((section) => (
-                <button
-                  type="button"
-                  role="tab"
-                  key={section.key}
-                  className={activeMseSection === section.key ? "active" : ""}
-                  aria-selected={activeMseSection === section.key}
-                  aria-controls={`mse-panel-${section.key}`}
-                  onClick={() => setActiveMseSection(section.key)}
-                >
-                  {section.tabTitle || section.title}
-                  {(mseSelections[section.key]?.length || form[`mse_${section.key}`]) && (
-                    <span aria-label="기록됨">✓</span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <article
-              className="mse-card mse-tab-panel"
-              id={`mse-panel-${activeMse.key}`}
-              role="tabpanel"
-            >
-              <div className="mse-card-heading">
-                <div>
-                  <h3>{activeMse.title}</h3>
-                  {activeMse.subtitle && <span>{activeMse.subtitle}</span>}
-                </div>
-                <p>{activeMse.definition}</p>
-              </div>
-              <div className="mse-options">
-                {activeMse.options.map((option) => {
-                  const selected = mseSelections[activeMse.key]?.includes(option.label);
-                  return (
-                    <button
-                      type="button"
-                      key={option.label}
-                      className={selected ? "selected" : ""}
-                      onClick={() => toggleMse(activeMse.key, option.label)}
-                      aria-pressed={selected}
-                    >
-                      <span className="check-mark">{selected ? "✓" : ""}</span>
-                      <span><b>{option.label}</b><small>{option.definition}</small></span>
-                    </button>
-                  );
-                })}
-              </div>
-              <Field label="Additional description">
-                <textarea
-                  rows={2}
-                  value={form[`mse_${activeMse.key}`] || ""}
-                  onChange={(e) => setField(`mse_${activeMse.key}`, e.target.value)}
-                  placeholder="선택 항목을 보완할 관찰 내용 또는 환자 진술"
-                />
-              </Field>
-            </article>
-          </Section>
-
-          <Section id="phq9" number="04" title="PHQ-9 · 우울척도" description="지난 2주 동안 각 증상이 얼마나 자주 있었는지 한 항목씩 선택합니다.">
-            <div className="scale-overview phq-overview">
-              <div className="scale-total">
-                <span>PHQ-9 총점</span>
-                <strong>{phqTotal}</strong>
-                <small>/ 27</small>
-              </div>
-              <div className="scale-result">
-                <span>현재 해석</span>
-                <strong>{phqInterpretation}</strong>
-                <small>{phqAnswered}/9문항 응답 · {phq.complete ? "점수가 높을수록 우울 증상이 심함" : "9문항 모두 응답해야 해석됩니다"}</small>
-              </div>
-              <div className="scale-cutoffs">
-                <b>절단점 참고</b>
-                <span>원척도 10점 · 주요우울증 선별</span>
-                <span>한국어판 9점</span>
-              </div>
-            </div>
-            <div className="severity-legend" aria-label="PHQ-9 결과 해석 기준">
-              <b>결과 해석</b>
-              <span className={phq.complete && phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
-              <span className={phq.complete && phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
-              <span className={phq.complete && phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
-              <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
-              <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
-            </div>
-            <div className="phq-list">
-              {PHQ_ITEMS.map((item, index) => (
-                <div className={`phq-row ${item.code === "PHQ9" ? "safety-item" : ""}`} key={item.code}>
-                  <span className="scale-item-number">{index + 1}</span>
-                  <div className="phq-question">
-                    <b>{item.question}</b>
-                    {item.code === "PHQ9" && <small>양성 응답 시 응급 위험도 평가에서 자살사고와 안전계획을 이어서 확인하세요.</small>}
-                  </div>
-                  <div className="phq-options" role="radiogroup" aria-label={`${index + 1}번 문항`}>
-                    {PHQ_OPTIONS.map((option) => {
-                      const selected = phqScores[item.code] === option.score;
-                      return (
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className={selected ? "selected" : ""}
-                          key={option.score}
-                          onClick={() => setPhqScores(toggleScore(item.code, option.score))}
-                        >
-                          <span className="checkbox-mark">{selected ? "✓" : ""}</span>
-                          <span><b>{option.score}</b><small>{option.label}</small></span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="scale-note">PHQ-9은 선별 및 증상 심각도 참고 도구입니다. 절단점만으로 진단하지 말고 면담과 임상 판단을 함께 적용하세요.</p>
-          </Section>
-
-          <Section id="hamd" number="05" title="HAM-D · 해밀턴 우울척도" description="지난 한 주의 증상을 면담과 관찰로 평가하는 임상가 평정 척도입니다. 17문항 판으로 채점합니다.">
-            <div className="scale-overview">
-              <div className="scale-total">
-                <span>HAM-D 총점</span>
-                <strong>{hamd.total}</strong>
-                <small>/ 52</small>
-              </div>
-              <div className="scale-result">
-                <span>현재 해석</span>
-                <strong>{hamdInterpretation}</strong>
-                <small>{hamd.answered}/17문항 평가 · {hamd.complete ? "점수가 높을수록 우울 증상이 심함" : "17문항 모두 평가해야 해석됩니다"}</small>
-              </div>
-              <div className="scale-cutoffs">
-                <b>평가 원칙</b>
-                <span>지난 한 주를 기준으로 평가</span>
-                <span>8·9번(지체·초조)은 면담 중 관찰로 평가</span>
-              </div>
-            </div>
-            <div className="severity-legend" aria-label="HAM-D 결과 해석 기준">
-              <b>결과 해석</b>
-              <span className={hamd.complete && hamd.total <= 7 ? "active" : ""}>0–7 정상</span>
-              <span className={hamd.complete && hamd.total >= 8 && hamd.total <= 16 ? "active" : ""}>8–16 경도</span>
-              <span className={hamd.complete && hamd.total >= 17 && hamd.total <= 23 ? "active" : ""}>17–23 중등도</span>
-              <span className={hamd.complete && hamd.total >= 24 ? "active" : ""}>24–52 고도</span>
-            </div>
-            {hamdSuicide !== undefined && hamdSuicide > 0 && (
-              <div className="scale-alert" role="alert">
-                <span>!</span>
-                <p><b>자살 문항 {hamdSuicide}점</b> 응급 위험도 평가에서 C-SSRS와 안전조치를 이어서 확인하세요.</p>
-                <button type="button" onClick={() => jumpTo("risk")}>위험도 평가로 이동</button>
-              </div>
-            )}
-            <AnchoredScale
-              scaleName="HAM-D"
-              idPrefix="hamd"
-              items={HAMD_ITEMS}
-              scores={hamdScores}
-              activeCode={activeHamdItem}
-              onActiveChange={setActiveHamdItem}
-              onScore={(code, score) => setHamdScores(toggleScore(code, score))}
-            />
-            <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
-          </Section>
-
-          <Section id="risk" number="06" title="응급 위험도 평가" description="현재의 자·타해 위험과 즉시 필요한 안전조치를 확인합니다." urgent>
+          <Section id="risk" number="02" title="응급 위험도 평가" description="현재의 자·타해 위험과 즉시 필요한 안전조치를 확인합니다." urgent>
             <div className="risk-alert"><span>!</span><p><b>위험이 임박한 경우</b> 평가 입력을 중단하고 기관의 응급 안전 프로토콜을 즉시 시행하세요.</p></div>
             <div className="cssrs-panel">
               <div className="cssrs-heading">
@@ -1973,6 +1783,177 @@ export default function Home() {
               </Field>
               <Field label="즉시 시행한 안전조치"><textarea rows={2} value={form.safetyPlan || ""} onChange={(e) => setField("safetyPlan", e.target.value)} placeholder="관찰 수준, 보호자 동반, 수단 제한, 입원 등" /></Field>
             </div>
+          </Section>
+
+          <Section id="history" number="03" title="병력" description="현재 문제의 시간적 흐름과 관련 배경을 구체적으로 기록합니다.">
+            <div className="stack">
+              {HISTORY_FIELDS.map(([key, label, placeholder, rows]) => (
+                <Field key={key} label={label}>
+                  <textarea rows={rows} value={form[key] || ""} onChange={(e) => setField(key, e.target.value)} placeholder={placeholder} />
+                </Field>
+              ))}
+            </div>
+          </Section>
+
+          <Section id="mse" number="04" title="Mental Status Examination" description="면담 중 관찰한 소견을 선택하고, 필요한 내용을 추가로 기술합니다.">
+            <div className="mse-tabs" role="tablist" aria-label="정신상태검사 세부 항목">
+              {MSE_SECTIONS.map((section) => (
+                <button
+                  type="button"
+                  role="tab"
+                  key={section.key}
+                  className={activeMseSection === section.key ? "active" : ""}
+                  aria-selected={activeMseSection === section.key}
+                  aria-controls={`mse-panel-${section.key}`}
+                  onClick={() => setActiveMseSection(section.key)}
+                >
+                  {section.tabTitle || section.title}
+                  {(mseSelections[section.key]?.length || form[`mse_${section.key}`]) && (
+                    <span aria-label="기록됨">✓</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <article
+              className="mse-card mse-tab-panel"
+              id={`mse-panel-${activeMse.key}`}
+              role="tabpanel"
+            >
+              <div className="mse-card-heading">
+                <div>
+                  <h3>{activeMse.title}</h3>
+                  {activeMse.subtitle && <span>{activeMse.subtitle}</span>}
+                </div>
+                <p>{activeMse.definition}</p>
+              </div>
+              <div className="mse-options">
+                {activeMse.options.map((option) => {
+                  const selected = mseSelections[activeMse.key]?.includes(option.label);
+                  return (
+                    <button
+                      type="button"
+                      key={option.label}
+                      className={selected ? "selected" : ""}
+                      onClick={() => toggleMse(activeMse.key, option.label)}
+                      aria-pressed={selected}
+                    >
+                      <span className="check-mark">{selected ? "✓" : ""}</span>
+                      <span><b>{option.label}</b><small>{option.definition}</small></span>
+                    </button>
+                  );
+                })}
+              </div>
+              <Field label="Additional description">
+                <textarea
+                  rows={2}
+                  value={form[`mse_${activeMse.key}`] || ""}
+                  onChange={(e) => setField(`mse_${activeMse.key}`, e.target.value)}
+                  placeholder="선택 항목을 보완할 관찰 내용 또는 환자 진술"
+                />
+              </Field>
+            </article>
+          </Section>
+
+          <Section id="phq9" number="05" title="PHQ-9 · 우울척도" description="지난 2주 동안 각 증상이 얼마나 자주 있었는지 한 항목씩 선택합니다.">
+            <div className="scale-overview phq-overview">
+              <div className="scale-total">
+                <span>PHQ-9 총점</span>
+                <strong>{phqTotal}</strong>
+                <small>/ 27</small>
+              </div>
+              <div className="scale-result">
+                <span>현재 해석</span>
+                <strong>{phqInterpretation}</strong>
+                <small>{phqAnswered}/9문항 응답 · {phq.complete ? "점수가 높을수록 우울 증상이 심함" : "9문항 모두 응답해야 해석됩니다"}</small>
+              </div>
+              <div className="scale-cutoffs">
+                <b>절단점 참고</b>
+                <span>원척도 10점 · 주요우울증 선별</span>
+                <span>한국어판 9점</span>
+              </div>
+            </div>
+            <div className="severity-legend" aria-label="PHQ-9 결과 해석 기준">
+              <b>결과 해석</b>
+              <span className={phq.complete && phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
+              <span className={phq.complete && phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
+              <span className={phq.complete && phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
+              <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
+              <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
+            </div>
+            <div className="phq-list">
+              {PHQ_ITEMS.map((item, index) => (
+                <div className={`phq-row ${item.code === "PHQ9" ? "safety-item" : ""}`} key={item.code}>
+                  <span className="scale-item-number">{index + 1}</span>
+                  <div className="phq-question">
+                    <b>{item.question}</b>
+                    {item.code === "PHQ9" && <small>양성 응답 시 응급 위험도 평가에서 자살사고와 안전계획을 이어서 확인하세요.</small>}
+                  </div>
+                  <div className="phq-options" role="radiogroup" aria-label={`${index + 1}번 문항`}>
+                    {PHQ_OPTIONS.map((option) => {
+                      const selected = phqScores[item.code] === option.score;
+                      return (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className={selected ? "selected" : ""}
+                          key={option.score}
+                          onClick={() => setPhqScores(toggleScore(item.code, option.score))}
+                        >
+                          <span className="checkbox-mark">{selected ? "✓" : ""}</span>
+                          <span><b>{option.score}</b><small>{option.label}</small></span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="scale-note">PHQ-9은 선별 및 증상 심각도 참고 도구입니다. 절단점만으로 진단하지 말고 면담과 임상 판단을 함께 적용하세요.</p>
+          </Section>
+
+          <Section id="hamd" number="06" title="HAM-D · 해밀턴 우울척도" description="지난 한 주의 증상을 면담과 관찰로 평가하는 임상가 평정 척도입니다. 17문항 판으로 채점합니다.">
+            <div className="scale-overview">
+              <div className="scale-total">
+                <span>HAM-D 총점</span>
+                <strong>{hamd.total}</strong>
+                <small>/ 52</small>
+              </div>
+              <div className="scale-result">
+                <span>현재 해석</span>
+                <strong>{hamdInterpretation}</strong>
+                <small>{hamd.answered}/17문항 평가 · {hamd.complete ? "점수가 높을수록 우울 증상이 심함" : "17문항 모두 평가해야 해석됩니다"}</small>
+              </div>
+              <div className="scale-cutoffs">
+                <b>평가 원칙</b>
+                <span>지난 한 주를 기준으로 평가</span>
+                <span>8·9번(지체·초조)은 면담 중 관찰로 평가</span>
+              </div>
+            </div>
+            <div className="severity-legend" aria-label="HAM-D 결과 해석 기준">
+              <b>결과 해석</b>
+              <span className={hamd.complete && hamd.total <= 7 ? "active" : ""}>0–7 정상</span>
+              <span className={hamd.complete && hamd.total >= 8 && hamd.total <= 16 ? "active" : ""}>8–16 경도</span>
+              <span className={hamd.complete && hamd.total >= 17 && hamd.total <= 23 ? "active" : ""}>17–23 중등도</span>
+              <span className={hamd.complete && hamd.total >= 24 ? "active" : ""}>24–52 고도</span>
+            </div>
+            {hamdSuicide !== undefined && hamdSuicide > 0 && (
+              <div className="scale-alert" role="alert">
+                <span>!</span>
+                <p><b>자살 문항 {hamdSuicide}점</b> 응급 위험도 평가에서 C-SSRS와 안전조치를 이어서 확인하세요.</p>
+                <button type="button" onClick={() => jumpTo("risk")}>위험도 평가로 이동</button>
+              </div>
+            )}
+            <AnchoredScale
+              scaleName="HAM-D"
+              idPrefix="hamd"
+              items={HAMD_ITEMS}
+              scores={hamdScores}
+              activeCode={activeHamdItem}
+              onActiveChange={setActiveHamdItem}
+              onScore={(code, score) => setHamdScores(toggleScore(code, score))}
+            />
+            <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
           </Section>
 
           <Section id="ymrs" number="07" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
