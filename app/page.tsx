@@ -2,6 +2,15 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  DDX_CATEGORIES,
+  DDX_CONDITIONS,
+  DDX_RED_FLAGS,
+  DDX_SYMPTOMS,
+  DDX_WORKUP,
+  type DdxCategory,
+  type DdxSymptom,
+} from "./differential-data";
 
 type FormState = Record<string, string>;
 type ScoreMap = Record<string, number | undefined>;
@@ -1355,6 +1364,7 @@ const sections = [
   ["ymrs", "YMRS"],
   ["panss", "PANSS"],
   ["bprs", "BPRS"],
+  ["ddx", "감별진단"],
   ["summary", "평가 요약"],
 ] as const;
 
@@ -1373,6 +1383,8 @@ export default function Home() {
   const [activeHamdItem, setActiveHamdItem] = useState(HAMD_ITEMS[0].code);
   const [activeMadrsItem, setActiveMadrsItem] = useState(MADRS_ITEMS[0].code);
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
+  const [ddxCategory, setDdxCategory] = useState<DdxCategory | "all">("all");
+  const [ddxSymptom, setDdxSymptom] = useState<DdxSymptom | null>(null);
   // 척도별 펼침 여부. 직접 펼치거나 접기 전에는 평가를 시작한 척도만 펼쳐 보입니다.
   const [scaleExpanded, setScaleExpanded] = useState<Record<string, boolean>>({});
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -1486,6 +1498,12 @@ export default function Home() {
     setForm((current) => ({ ...current, [key]: value }));
 
   // 같은 소견을 다시 누르면 미평가로 돌아갑니다.
+  const toggleFormValue = (key: string, value: string) =>
+    setForm((current) => ({ ...current, [key]: current[key] === value ? "" : value }));
+  const ddxFlagCount = DDX_RED_FLAGS.filter((flag) => form[`ddxFlag_${flag.key}`] === "present").length;
+  const visibleDdx = DDX_CONDITIONS.filter((condition) =>
+    (ddxCategory === "all" || condition.category === ddxCategory)
+    && (!ddxSymptom || condition.symptoms.includes(ddxSymptom)));
   const setMseFinding = (sectionKey: string, label: string, finding: MseFinding) =>
     setMseSelections((current) => {
       const findings = { ...(current[sectionKey] || {}) };
@@ -1601,6 +1619,17 @@ export default function Home() {
       ymrs: countStatus(ymrs.answered, ymrs.count),
       panss: countStatus(panss.all.answered, panss.all.count),
       bprs: countStatus(bprs.answered, bprs.count),
+      ddx: ((): SectionStatus => {
+        const suspected = DDX_CONDITIONS.filter((c) => form[`ddx_${c.code}`] === "suspected").length;
+        const flags = DDX_RED_FLAGS.filter((f) => form[`ddxFlag_${f.key}`] === "present").length;
+        const excluded = DDX_CONDITIONS.filter((c) => form[`ddx_${c.code}`] === "excluded").length;
+        if (suspected) return { state: "done", badge: `의심 ${suspected}`, description: `감별 질환 ${suspected}개 의심`, tone: "alert" };
+        if (flags) return { state: "partial", badge: `소견 ${flags}`, description: `기질적 원인 시사 소견 ${flags}개`, tone: "alert" };
+        if (excluded) return { state: "done", badge: "✓", description: `감별 질환 ${excluded}개 배제` };
+        return Object.keys(form).some((key) => key.startsWith("ddx") && filled(key))
+          ? { state: "partial", badge: "작성 중", description: "감별진단 작성 중" }
+          : { state: "empty" };
+      })(),
       summary: countStatus(SUMMARY_FIELD_KEYS.filter(filled).length, SUMMARY_FIELD_KEYS.length),
     };
   }, [bprs, form, hamd, madrs, mseSelections, panss, phq, ymrs]);
@@ -1710,6 +1739,27 @@ export default function Home() {
         bprs.complete
           ? `[BPRS]\n총점 ${bprs.total}/126`
           : `[BPRS]\n미완료: ${bprs.answered}/18문항 평가, 부분합 ${bprs.total}점`,
+      makeSection("감별진단 (의학적 원인)", (() => {
+        const flagsBy = (finding: string) => DDX_RED_FLAGS
+          .filter((flag) => value(`ddxFlag_${flag.key}`) === finding)
+          .map((flag) => flag.label).join(", ");
+        const conditionsBy = (status: string) => DDX_CONDITIONS
+          .filter((condition) => value(`ddx_${condition.code}`) === status)
+          .map((condition) => `${condition.name} (${condition.englishName})`).join(", ");
+        const labs = DDX_WORKUP.filter((lab) => value(`ddxLab_${lab.key}`)).map((lab) => lab.label).join(", ");
+        const present = flagsBy("present");
+        const absent = flagsBy("absent");
+        const suspected = conditionsBy("suspected");
+        const excluded = conditionsBy("excluded");
+        return [
+          present ? `- 기질적 원인 시사 소견 (+): ${present}` : undefined,
+          absent ? `- 확인한 소견 (-): ${absent}` : undefined,
+          labs ? `- 시행한 선별검사: ${labs}` : undefined,
+          suspected ? `- 의심 질환: ${suspected}` : undefined,
+          excluded ? `- 배제 질환: ${excluded}` : undefined,
+          value("ddxNote") ? `- 메모: ${value("ddxNote")}` : undefined,
+        ];
+      })()),
       makeSection("임상 평가 및 계획", [
         value("impression") ? `진단적 인상: ${value("impression")}` : undefined,
         value("medicalWorkup") ? `의학적 감별/검사: ${value("medicalWorkup")}` : undefined,
@@ -1874,6 +1924,8 @@ export default function Home() {
     setActiveHamdItem(HAMD_ITEMS[0].code);
     setActiveMadrsItem(MADRS_ITEMS[0].code);
     setActiveGroup("P");
+    setDdxCategory("all");
+    setDdxSymptom(null);
     setScaleExpanded({});
     setCopyState("idle");
     window.requestAnimationFrame(() =>
@@ -2618,7 +2670,165 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="summary" number="11" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
+          <Section id="ddx" number="11" title="감별진단 · 의학적 원인 감별" description="정신과 증상처럼 보이는 신경과·내과·감염·약물 원인을 확인합니다. 기질적 원인을 시사하는 소견부터 체크하세요.">
+            {ddxFlagCount > 0 && (
+              <div className="scale-alert" role="status">
+                <span aria-hidden="true">!</span>
+                <p><b>기질적 원인 시사 소견 {ddxFlagCount}개</b> 정신과 진단 전에 기본 선별검사와 아래 감별 질환을 확인하세요.</p>
+              </div>
+            )}
+
+            <div className="ddx-block">
+              <div className="ddx-block-heading">
+                <h3>기질적 원인 시사 소견</h3>
+                <p>하나라도 있으면 일차성 정신질환으로 단정하기 전에 의학적 원인을 먼저 배제합니다.</p>
+              </div>
+              <div className="mse-options">
+                {DDX_RED_FLAGS.map((flag) => {
+                  const finding = form[`ddxFlag_${flag.key}`];
+                  return (
+                    <div className={`mse-option ${finding ?? ""}`} key={flag.key}>
+                      <div className="mse-option-text">
+                        <b>{flag.label}</b>
+                        <small>{flag.detail}</small>
+                      </div>
+                      <div className="mse-finding" role="group" aria-label={`${flag.label} 소견`}>
+                        {(["present", "absent"] as const).map((option) => (
+                          <button
+                            type="button"
+                            key={option}
+                            className={option}
+                            aria-pressed={finding === option}
+                            onClick={() => toggleFormValue(`ddxFlag_${flag.key}`, option)}
+                          >
+                            {option === "present" ? "+ 있음" : "− 없음"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ddx-block">
+              <div className="ddx-block-heading">
+                <h3>기본 선별검사</h3>
+                <p>시행했거나 결과를 확인한 검사를 누르세요. 요약에 함께 기록됩니다.</p>
+              </div>
+              <div className="ddx-chips" role="group" aria-label="시행한 선별검사">
+                {DDX_WORKUP.map((lab) => {
+                  const done = form[`ddxLab_${lab.key}`] === "done";
+                  return (
+                    <button
+                      type="button"
+                      key={lab.key}
+                      className={done ? "selected" : ""}
+                      aria-pressed={done}
+                      onClick={() => toggleFormValue(`ddxLab_${lab.key}`, "done")}
+                    >
+                      {done && <span aria-hidden="true">✓ </span>}{lab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ddx-block">
+              <div className="ddx-block-heading">
+                <h3>흔히 헷갈리는 질환</h3>
+                <p>분과나 환자의 주된 증상으로 좁혀 보고, 질환마다 의심·배제를 표시합니다.</p>
+              </div>
+              <div className="ddx-tabs" role="tablist" aria-label="감별 질환 분과">
+                {([{ key: "all", title: "전체" }, ...DDX_CATEGORIES] as Array<{ key: DdxCategory | "all"; title: string }>).map((category) => {
+                  const marked = DDX_CONDITIONS.filter((condition) =>
+                    (category.key === "all" || condition.category === category.key) && form[`ddx_${condition.code}`]).length;
+                  return (
+                    <button
+                      type="button"
+                      role="tab"
+                      key={category.key}
+                      className={ddxCategory === category.key ? "active" : ""}
+                      aria-selected={ddxCategory === category.key}
+                      onClick={() => setDdxCategory(category.key)}
+                    >
+                      {category.title}
+                      {marked > 0 && <span aria-label={`${marked}개 표시함`}>{marked}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="ddx-symptom-filter" role="group" aria-label="주된 증상으로 거르기">
+                <span>주된 증상</span>
+                {DDX_SYMPTOMS.map((symptom) => (
+                  <button
+                    type="button"
+                    key={symptom.key}
+                    className={ddxSymptom === symptom.key ? "selected" : ""}
+                    aria-pressed={ddxSymptom === symptom.key}
+                    onClick={() => setDdxSymptom((current) => current === symptom.key ? null : symptom.key)}
+                  >
+                    {symptom.label}
+                  </button>
+                ))}
+              </div>
+              <p className="ddx-count">{visibleDdx.length}개 질환{ddxSymptom ? ` · ${DDX_SYMPTOMS.find((symptom) => symptom.key === ddxSymptom)?.label} 양상을 보일 수 있는 질환만 표시` : ""}</p>
+              <div className="ddx-list">
+                {visibleDdx.map((condition) => {
+                  const status = form[`ddx_${condition.code}`];
+                  const category = DDX_CATEGORIES.find((item) => item.key === condition.category);
+                  return (
+                    <article className={`ddx-card ${status ?? ""}`} key={condition.code}>
+                      <header>
+                        <div>
+                          <em>{category?.title}</em>
+                          <h4>{condition.name}</h4>
+                          <span>{condition.englishName}</span>
+                        </div>
+                        <div className="mse-finding" role="group" aria-label={`${condition.name} 감별 판단`}>
+                          <button
+                            type="button"
+                            className="present"
+                            aria-pressed={status === "suspected"}
+                            onClick={() => toggleFormValue(`ddx_${condition.code}`, "suspected")}
+                          >
+                            의심
+                          </button>
+                          <button
+                            type="button"
+                            className="absent"
+                            aria-pressed={status === "excluded"}
+                            onClick={() => toggleFormValue(`ddx_${condition.code}`, "excluded")}
+                          >
+                            배제
+                          </button>
+                        </div>
+                      </header>
+                      <p className="ddx-mimic"><b>이렇게 오인됩니다</b>{condition.mimics}</p>
+                      <div className="ddx-clues">
+                        <b>감별 포인트</b>
+                        <ul>{condition.clues.map((clue) => <li key={clue}>{clue}</li>)}</ul>
+                      </div>
+                      <p className="ddx-workup"><b>권장 검사</b>{condition.workup}</p>
+                      {condition.caution && <p className="ddx-caution"><span aria-hidden="true">!</span>{condition.caution}</p>}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Field label="감별진단 메모">
+              <textarea
+                rows={3}
+                value={form.ddxNote || ""}
+                onChange={(e) => setField("ddxNote", e.target.value)}
+                placeholder="검사 결과, 협진 의뢰(신경과·내과), 추가로 확인할 사항"
+              />
+            </Field>
+            <p className="scale-note">이 목록은 흔히 혼동되는 질환을 간추린 참고 자료입니다. 모든 의학적 원인을 포괄하지 않으며, 최종 판단은 진찰과 검사 결과를 종합해 내립니다.</p>
+          </Section>
+
+          <Section id="summary" number="12" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
             <div className="stack">
               <Field label="진단적 인상"><textarea rows={3} value={form.impression || ""} onChange={(e) => setField("impression", e.target.value)} placeholder="주요 진단 및 감별진단, 근거" /></Field>
               <Field label="의학적 감별 / 검사"><textarea rows={3} value={form.medicalWorkup || ""} onChange={(e) => setField("medicalWorkup", e.target.value)} placeholder="섬망·물질·신경학적/내과적 원인 평가, 검사 결과" /></Field>

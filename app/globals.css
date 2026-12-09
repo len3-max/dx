@@ -1031,3 +1031,44 @@ footer span { color: #d6e7f8; }
 @media (hover: none), (pointer: coarse) {
   .keyboard-hint, .keyboard-hint-inline { display: none; }
 }
+
+/* 감별진단 */
+.ddx-block { margin-bottom: 22px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: white; }
+.ddx-block-heading { margin-bottom: 14px; }
+.ddx-block-heading h3 { margin: 0 0 4px; color: #1956a2; font-size: 17px; font-weight: 800; }
+.ddx-block-heading p { margin: 0; color: #56687a; font-size: 13px; line-height: 1.55; }
+.ddx-chips, .ddx-symptom-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.ddx-chips button, .ddx-symptom-filter button { min-height: 36px; padding: 0 12px; border: 1px solid #c8d6e3; border-radius: 999px; background: white; color: #3d5266; font-size: 13px; font-weight: 750; }
+.ddx-chips button:hover, .ddx-symptom-filter button:hover { border-color: #1956a2; color: #1956a2; }
+.ddx-chips button.selected { border-color: #4b7b39; background: #edf6e8; color: #2f5a20; }
+.ddx-symptom-filter { align-items: center; margin: 12px 0 8px; }
+.ddx-symptom-filter > span { margin-right: 4px; color: #56687a; font-size: 13px; font-weight: 800; }
+.ddx-symptom-filter button.selected { border-color: #1956a2; background: #1956a2; color: white; }
+.ddx-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
+.ddx-tabs button { flex: 0 0 auto; min-height: 46px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #617083; font-size: 14px; font-weight: 750; white-space: nowrap; }
+.ddx-tabs button:hover { color: #1956a2; background: #f3f8fc; }
+.ddx-tabs button.active { border-bottom-color: #168dcc; color: #1956a2; }
+.ddx-tabs button span { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #e3eef8; color: #1956a2; font-size: 12px; }
+.ddx-count { margin: 0 0 10px; color: #56687a; font-size: 13px; }
+.ddx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ddx-card { min-width: 0; padding: 16px; border: 1px solid #d7e2ec; border-radius: 10px; background: #fbfdff; display: grid; align-content: start; gap: 10px; transition: border-color .16s, background .16s, box-shadow .16s; }
+.ddx-card.suspected { border-color: #bd5722; background: #fff5ee; box-shadow: inset 4px 0 0 #bd5722; }
+.ddx-card.excluded { border-color: #9fb9d3; background: #f3f7fb; box-shadow: inset 4px 0 0 #7d98b3; }
+.ddx-card header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.ddx-card header em { display: inline-block; margin-bottom: 4px; padding: 1px 7px; border-radius: 4px; background: #e3eef8; color: #1956a2; font-size: 12px; font-style: normal; font-weight: 800; }
+.ddx-card h4 { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.4; }
+.ddx-card header span { display: block; margin-top: 2px; color: #617083; font-size: 12.5px; }
+.ddx-card p, .ddx-card li { margin: 0; color: #2f4a63; font-size: 13px; line-height: 1.6; }
+.ddx-card b { display: block; margin-bottom: 2px; color: #1956a2; font-size: 12.5px; font-weight: 800; }
+.ddx-clues ul { margin: 0; padding-left: 18px; list-style: disc; }
+.ddx-clues li + li { margin-top: 2px; }
+.ddx-card .ddx-caution { display: flex; gap: 8px; padding: 8px 10px; border-radius: 8px; background: #fff2e9; color: #79462c; }
+.ddx-caution > span { flex: 0 0 18px; height: 18px; border-radius: 50%; background: #c55110; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-top: 2px; }
+.ddx-chips button:focus-visible, .ddx-symptom-filter button:focus-visible, .ddx-tabs button:focus-visible { outline: 2px solid #1956a2; outline-offset: 2px; }
+@media (max-width: 900px) {
+  .ddx-list { grid-template-columns: 1fr; }
+  .ddx-block { padding: 16px; }
+}
+@media (max-width: 560px) {
+  .ddx-card header { grid-template-columns: 1fr; }
+}
