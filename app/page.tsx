@@ -1951,7 +1951,7 @@ export default function Home() {
           <Image className="brand-emblem" src={`${assetBasePath}/jnuh-emblem.png`} alt="제주대학교병원 엠블럼" width={46} height={46} unoptimized priority />
           <div>
             <strong>JNUH PSY</strong>
-            <span>정신건강 응급평가</span>
+            <span>정신건강의학과 환자평가도구</span>
           </div>
         </div>
         <div className="top-actions">

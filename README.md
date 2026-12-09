@@ -1,4 +1,4 @@
-# JNUH PSY · ER PSY Note
+# JNUH PSY · 환자평가도구
 
 응급실 정신건강의학과 환자의 병력, Mental Status Examination, 위험도 및
 PANSS 평가를 구조화해 기록하고 텍스트로 복사할 수 있는 임상 기록 보조
