@@ -32,11 +32,11 @@ const toggleScore = (code: string, score: number) => (current: ScoreMap): ScoreM
   [code]: current[code] === score ? undefined : score,
 });
 
-const progressSummary = (progress: ScaleProgress) =>
+const scaleSummary = (progress: ScaleProgress, interpretation?: string) =>
   !progress.started
-    ? "미시행"
+    ? "미시행 · 펼쳐서 평가를 시작합니다"
     : progress.complete
-      ? `총점 ${progress.total}점`
+      ? `총점 ${progress.total}점${interpretation ? ` · ${interpretation}` : ""}`
       : `${progress.answered}/${progress.count}문항 응답 · 부분합 ${progress.total}점`;
 type Draft = {
   form: FormState;
@@ -1079,8 +1079,8 @@ export default function Home() {
   const [activeYmrsItem, setActiveYmrsItem] = useState(YMRS_ITEMS[0].code);
   const [activeHamdItem, setActiveHamdItem] = useState(HAMD_ITEMS[0].code);
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
-  const [panssExpanded, setPanssExpanded] = useState(false);
-  const [bprsExpanded, setBprsExpanded] = useState(false);
+  // 척도별 펼침 여부. 직접 펼치거나 접기 전에는 평가를 시작한 척도만 펼쳐 보입니다.
+  const [scaleExpanded, setScaleExpanded] = useState<Record<string, boolean>>({});
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimer = useRef<number | undefined>(undefined);
   const [activeSection, setActiveSection] = useState<string>(sections[0][0]);
@@ -1247,6 +1247,11 @@ export default function Home() {
     (highest, item) => form[item.key] === "예" ? Math.max(highest, item.level) : highest,
     0,
   );
+
+  const scaleProgressById: Record<string, ScaleProgress> = { phq9: phq, hamd, ymrs, panss: panss.all, bprs };
+  const isScaleOpen = (id: string) => scaleExpanded[id] ?? scaleProgressById[id].started;
+  const toggleScale = (id: string) =>
+    setScaleExpanded((current) => ({ ...current, [id]: !(current[id] ?? scaleProgressById[id].started) }));
 
   const sectionStatus = useMemo<Record<string, SectionStatus>>(() => {
     const filled = (key: string) => Boolean(form[key]?.trim());
@@ -1541,8 +1546,7 @@ export default function Home() {
     setActiveYmrsItem(YMRS_ITEMS[0].code);
     setActiveHamdItem(HAMD_ITEMS[0].code);
     setActiveGroup("P");
-    setPanssExpanded(false);
-    setBprsExpanded(false);
+    setScaleExpanded({});
     setCopyState("idle");
     window.requestAnimationFrame(() =>
       window.scrollTo({ top: 0, behavior: "smooth" }),
@@ -1894,88 +1898,74 @@ export default function Home() {
           </Section>
 
           <Section id="phq9" number="05" title="PHQ-9 · 우울척도" description="지난 2주 동안 각 증상이 얼마나 자주 있었는지 한 항목씩 선택합니다.">
-            <div className="scale-overview phq-overview">
-              <div className="scale-total">
-                <span>PHQ-9 총점</span>
-                <strong>{phqTotal}</strong>
-                <small>/ 27</small>
-              </div>
-              <div className="scale-result">
-                <span>현재 해석</span>
-                <strong>{phqInterpretation}</strong>
-                <small>{phqAnswered}/9문항 응답 · {phq.complete ? "점수가 높을수록 우울 증상이 심함" : "9문항 모두 응답해야 해석됩니다"}</small>
-              </div>
-              <div className="scale-cutoffs">
-                <b>절단점 참고</b>
-                <span>원척도 10점 · 주요우울증 선별</span>
-                <span>한국어판 9점</span>
-              </div>
-            </div>
-            <div className="severity-legend" aria-label="PHQ-9 결과 해석 기준">
-              <b>결과 해석</b>
-              <span className={phq.complete && phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
-              <span className={phq.complete && phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
-              <span className={phq.complete && phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
-              <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
-              <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
-            </div>
-            <div className="phq-list">
-              {PHQ_ITEMS.map((item, index) => (
-                <div className={`phq-row ${item.code === "PHQ9" ? "safety-item" : ""}`} key={item.code}>
-                  <span className="scale-item-number">{index + 1}</span>
-                  <div className="phq-question">
-                    <b>{item.question}</b>
-                    {item.code === "PHQ9" && <small>양성 응답 시 응급 위험도 평가에서 자살사고와 안전계획을 이어서 확인하세요.</small>}
+            <ScaleToggle
+              expanded={isScaleOpen("phq9")}
+              onToggle={() => toggleScale("phq9")}
+              label="PHQ-9 평가"
+              summary={scaleSummary(phq, phqSeverity)}
+            />
+            {isScaleOpen("phq9") && (
+              <div className="collapsible-scale-content">
+                <div className="scale-overview phq-overview">
+                  <div className="scale-total">
+                    <span>PHQ-9 총점</span>
+                    <strong>{phqTotal}</strong>
+                    <small>/ 27</small>
                   </div>
-                  <div className="phq-options" role="radiogroup" aria-label={`${index + 1}번 문항`}>
-                    {PHQ_OPTIONS.map((option) => {
-                      const selected = phqScores[item.code] === option.score;
-                      return (
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className={selected ? "selected" : ""}
-                          key={option.score}
-                          onClick={() => setPhqScores(toggleScore(item.code, option.score))}
-                        >
-                          <span className="checkbox-mark">{selected ? "✓" : ""}</span>
-                          <span><b>{option.score}</b><small>{option.label}</small></span>
-                        </button>
-                      );
-                    })}
+                  <div className="scale-result">
+                    <span>현재 해석</span>
+                    <strong>{phqInterpretation}</strong>
+                    <small>{phqAnswered}/9문항 응답 · {phq.complete ? "점수가 높을수록 우울 증상이 심함" : "9문항 모두 응답해야 해석됩니다"}</small>
+                  </div>
+                  <div className="scale-cutoffs">
+                    <b>절단점 참고</b>
+                    <span>원척도 10점 · 주요우울증 선별</span>
+                    <span>한국어판 9점</span>
                   </div>
                 </div>
-              ))}
-            </div>
-            <p className="scale-note">PHQ-9은 선별 및 증상 심각도 참고 도구입니다. 절단점만으로 진단하지 말고 면담과 임상 판단을 함께 적용하세요.</p>
+                <div className="severity-legend" aria-label="PHQ-9 결과 해석 기준">
+                  <b>결과 해석</b>
+                  <span className={phq.complete && phqTotal <= 4 ? "active" : ""}>0–4 최경도</span>
+                  <span className={phq.complete && phqTotal >= 5 && phqTotal <= 9 ? "active" : ""}>5–9 경도</span>
+                  <span className={phq.complete && phqTotal >= 10 && phqTotal <= 14 ? "active" : ""}>10–14 중등도</span>
+                  <span className={phq.complete && phqTotal >= 15 && phqTotal <= 19 ? "active" : ""}>15–19 중고도</span>
+                  <span className={phq.complete && phqTotal >= 20 ? "active" : ""}>20–27 고도</span>
+                </div>
+                <div className="phq-list">
+                  {PHQ_ITEMS.map((item, index) => (
+                    <div className={`phq-row ${item.code === "PHQ9" ? "safety-item" : ""}`} key={item.code}>
+                      <span className="scale-item-number">{index + 1}</span>
+                      <div className="phq-question">
+                        <b>{item.question}</b>
+                        {item.code === "PHQ9" && <small>양성 응답 시 응급 위험도 평가에서 자살사고와 안전계획을 이어서 확인하세요.</small>}
+                      </div>
+                      <div className="phq-options" role="radiogroup" aria-label={`${index + 1}번 문항`}>
+                        {PHQ_OPTIONS.map((option) => {
+                          const selected = phqScores[item.code] === option.score;
+                          return (
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              className={selected ? "selected" : ""}
+                              key={option.score}
+                              onClick={() => setPhqScores(toggleScore(item.code, option.score))}
+                            >
+                              <span className="checkbox-mark">{selected ? "✓" : ""}</span>
+                              <span><b>{option.score}</b><small>{option.label}</small></span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="scale-note">PHQ-9은 선별 및 증상 심각도 참고 도구입니다. 절단점만으로 진단하지 말고 면담과 임상 판단을 함께 적용하세요.</p>
+              </div>
+            )}
           </Section>
 
           <Section id="hamd" number="06" title="HAM-D · 해밀턴 우울척도" description="지난 한 주의 증상을 면담과 관찰로 평가하는 임상가 평정 척도입니다. 17문항 판으로 채점합니다.">
-            <div className="scale-overview">
-              <div className="scale-total">
-                <span>HAM-D 총점</span>
-                <strong>{hamd.total}</strong>
-                <small>/ 52</small>
-              </div>
-              <div className="scale-result">
-                <span>현재 해석</span>
-                <strong>{hamdInterpretation}</strong>
-                <small>{hamd.answered}/17문항 평가 · {hamd.complete ? "점수가 높을수록 우울 증상이 심함" : "17문항 모두 평가해야 해석됩니다"}</small>
-              </div>
-              <div className="scale-cutoffs">
-                <b>평가 원칙</b>
-                <span>지난 한 주를 기준으로 평가</span>
-                <span>8·9번(지체·초조)은 면담 중 관찰로 평가</span>
-              </div>
-            </div>
-            <div className="severity-legend" aria-label="HAM-D 결과 해석 기준">
-              <b>결과 해석</b>
-              <span className={hamd.complete && hamd.total <= 7 ? "active" : ""}>0–7 정상</span>
-              <span className={hamd.complete && hamd.total >= 8 && hamd.total <= 16 ? "active" : ""}>8–16 경도</span>
-              <span className={hamd.complete && hamd.total >= 17 && hamd.total <= 23 ? "active" : ""}>17–23 중등도</span>
-              <span className={hamd.complete && hamd.total >= 24 ? "active" : ""}>24–52 고도</span>
-            </div>
             {hamdSuicide !== undefined && hamdSuicide > 0 && (
               <div className="scale-alert" role="alert">
                 <span>!</span>
@@ -1983,64 +1973,108 @@ export default function Home() {
                 <button type="button" onClick={() => jumpTo("risk")}>위험도 평가로 이동</button>
               </div>
             )}
-            <AnchoredScale
-              scaleName="HAM-D"
-              idPrefix="hamd"
-              items={HAMD_ITEMS}
-              scores={hamdScores}
-              activeCode={activeHamdItem}
-              onActiveChange={setActiveHamdItem}
-              onScore={(code, score) => setHamdScores(toggleScore(code, score))}
+            <ScaleToggle
+              expanded={isScaleOpen("hamd")}
+              onToggle={() => toggleScale("hamd")}
+              label="HAM-D 평가"
+              summary={scaleSummary(hamd, hamdSeverity)}
             />
-            <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
+            {isScaleOpen("hamd") && (
+              <div className="collapsible-scale-content">
+                <div className="scale-overview">
+                  <div className="scale-total">
+                    <span>HAM-D 총점</span>
+                    <strong>{hamd.total}</strong>
+                    <small>/ 52</small>
+                  </div>
+                  <div className="scale-result">
+                    <span>현재 해석</span>
+                    <strong>{hamdInterpretation}</strong>
+                    <small>{hamd.answered}/17문항 평가 · {hamd.complete ? "점수가 높을수록 우울 증상이 심함" : "17문항 모두 평가해야 해석됩니다"}</small>
+                  </div>
+                  <div className="scale-cutoffs">
+                    <b>평가 원칙</b>
+                    <span>지난 한 주를 기준으로 평가</span>
+                    <span>8·9번(지체·초조)은 면담 중 관찰로 평가</span>
+                  </div>
+                </div>
+                <div className="severity-legend" aria-label="HAM-D 결과 해석 기준">
+                  <b>결과 해석</b>
+                  <span className={hamd.complete && hamd.total <= 7 ? "active" : ""}>0–7 정상</span>
+                  <span className={hamd.complete && hamd.total >= 8 && hamd.total <= 16 ? "active" : ""}>8–16 경도</span>
+                  <span className={hamd.complete && hamd.total >= 17 && hamd.total <= 23 ? "active" : ""}>17–23 중등도</span>
+                  <span className={hamd.complete && hamd.total >= 24 ? "active" : ""}>24–52 고도</span>
+                </div>
+                <AnchoredScale
+                  scaleName="HAM-D"
+                  idPrefix="hamd"
+                  items={HAMD_ITEMS}
+                  scores={hamdScores}
+                  activeCode={activeHamdItem}
+                  onActiveChange={setActiveHamdItem}
+                  onScore={(code, score) => setHamdScores(toggleScore(code, score))}
+                />
+                <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
+              </div>
+            )}
           </Section>
 
           <Section id="ymrs" number="07" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
-            <div className="scale-overview ymrs-overview">
-              <div className="scale-total">
-                <span>YMRS 총점</span>
-                <strong>{ymrsTotal}</strong>
-                <small>/ 60</small>
-              </div>
-              <div className="scale-result">
-                <span>현재 해석</span>
-                <strong>{ymrsInterpretation}</strong>
-                <small>{ymrs.answered}/11문항 평가 · {ymrs.complete ? "4개 항목은 0·2·4·6·8점으로 가중 평가" : "11문항 모두 평가해야 해석됩니다"}</small>
-              </div>
-              <div className="scale-cutoffs">
-                <b>평가 원칙</b>
-                <span>정보가 불일치하면 더 심한 쪽으로 평가</span>
-                <span>점수 사이에서 확신이 없으면 높은 점수 선택</span>
-              </div>
-            </div>
-            <div className="severity-legend ymrs-legend" aria-label="YMRS 결과 해석 기준">
-              <b>결과 해석</b>
-              <span className={ymrs.complete && ymrsTotal < 13 ? "active" : ""}>0–12 기준 미만</span>
-              <span className={ymrs.complete && ymrsTotal >= 13 && ymrsTotal <= 19 ? "active" : ""}>13–19 최소 증상</span>
-              <span className={ymrs.complete && ymrsTotal >= 20 && ymrsTotal <= 25 ? "active" : ""}>20–25 경도 조증</span>
-              <span className={ymrs.complete && ymrsTotal >= 26 && ymrsTotal <= 37 ? "active" : ""}>26–37 중등도 조증</span>
-              <span className={ymrs.complete && ymrsTotal >= 38 ? "active" : ""}>38–60 중증 조증</span>
-            </div>
-            <AnchoredScale
-              scaleName="YMRS"
-              idPrefix="ymrs"
-              items={YMRS_ITEMS}
-              scores={ymrsScores}
-              activeCode={activeYmrsItem}
-              onActiveChange={setActiveYmrsItem}
-              onScore={(code, score) => setYmrsScores(toggleScore(code, score))}
+            <ScaleToggle
+              expanded={isScaleOpen("ymrs")}
+              onToggle={() => toggleScale("ymrs")}
+              label="YMRS 평가"
+              summary={scaleSummary(ymrs, ymrsSeverity)}
             />
-            <p className="scale-note">YMRS는 교육받은 임상가가 환자 면담과 행동 관찰, 가족·치료진의 보고를 종합해 시행합니다. 결과 구간은 참고용이며 진단을 대신하지 않습니다.</p>
+            {isScaleOpen("ymrs") && (
+              <div className="collapsible-scale-content">
+                <div className="scale-overview ymrs-overview">
+                  <div className="scale-total">
+                    <span>YMRS 총점</span>
+                    <strong>{ymrsTotal}</strong>
+                    <small>/ 60</small>
+                  </div>
+                  <div className="scale-result">
+                    <span>현재 해석</span>
+                    <strong>{ymrsInterpretation}</strong>
+                    <small>{ymrs.answered}/11문항 평가 · {ymrs.complete ? "4개 항목은 0·2·4·6·8점으로 가중 평가" : "11문항 모두 평가해야 해석됩니다"}</small>
+                  </div>
+                  <div className="scale-cutoffs">
+                    <b>평가 원칙</b>
+                    <span>정보가 불일치하면 더 심한 쪽으로 평가</span>
+                    <span>점수 사이에서 확신이 없으면 높은 점수 선택</span>
+                  </div>
+                </div>
+                <div className="severity-legend ymrs-legend" aria-label="YMRS 결과 해석 기준">
+                  <b>결과 해석</b>
+                  <span className={ymrs.complete && ymrsTotal < 13 ? "active" : ""}>0–12 기준 미만</span>
+                  <span className={ymrs.complete && ymrsTotal >= 13 && ymrsTotal <= 19 ? "active" : ""}>13–19 최소 증상</span>
+                  <span className={ymrs.complete && ymrsTotal >= 20 && ymrsTotal <= 25 ? "active" : ""}>20–25 경도 조증</span>
+                  <span className={ymrs.complete && ymrsTotal >= 26 && ymrsTotal <= 37 ? "active" : ""}>26–37 중등도 조증</span>
+                  <span className={ymrs.complete && ymrsTotal >= 38 ? "active" : ""}>38–60 중증 조증</span>
+                </div>
+                <AnchoredScale
+                  scaleName="YMRS"
+                  idPrefix="ymrs"
+                  items={YMRS_ITEMS}
+                  scores={ymrsScores}
+                  activeCode={activeYmrsItem}
+                  onActiveChange={setActiveYmrsItem}
+                  onScore={(code, score) => setYmrsScores(toggleScore(code, score))}
+                />
+                <p className="scale-note">YMRS는 교육받은 임상가가 환자 면담과 행동 관찰, 가족·치료진의 보고를 종합해 시행합니다. 결과 구간은 참고용이며 진단을 대신하지 않습니다.</p>
+              </div>
+            )}
           </Section>
 
           <Section id="panss" number="08" title="PANSS" description="지난 1주간의 증상을 면담과 관찰, 정보제공자 자료를 종합하여 1–7점으로 평가합니다.">
             <ScaleToggle
-              expanded={panssExpanded}
-              onToggle={() => setPanssExpanded((current) => !current)}
+              expanded={isScaleOpen("panss")}
+              onToggle={() => toggleScale("panss")}
               label="PANSS 평가"
-              summary={progressSummary(panss.all)}
+              summary={scaleSummary(panss.all)}
             />
-            {panssExpanded && (
+            {isScaleOpen("panss") && (
               <div className="collapsible-scale-content">
                 <div className="score-strip">
                   <Score label="양성척도" value={panss.positive.total} max={49} tone="red" progress={panss.positive} />
@@ -2081,12 +2115,12 @@ export default function Home() {
 
           <Section id="bprs" number="09" title="BPRS" description="간편 정신과적 평가 척도의 18개 증상을 언어적 보고와 행동 관찰을 바탕으로 1–7점 평가합니다.">
             <ScaleToggle
-              expanded={bprsExpanded}
-              onToggle={() => setBprsExpanded((current) => !current)}
+              expanded={isScaleOpen("bprs")}
+              onToggle={() => toggleScale("bprs")}
               label="BPRS 평가"
-              summary={progressSummary(bprs)}
+              summary={scaleSummary(bprs)}
             />
-            {bprsExpanded && (
+            {isScaleOpen("bprs") && (
               <div className="collapsible-scale-content">
                 <div className="score-strip bprs-score-strip">
                   <Score label="BPRS 총점" value={bprs.total} max={126} tone="dark" progress={bprs} />
@@ -2214,12 +2248,34 @@ function AnchoredScale({
   onActiveChange: (code: string) => void;
   onScore: (code: string, score: number) => void;
 }) {
-  const active = items.find((item) => item.code === activeCode) || items[0];
+  const activeIndex = Math.max(0, items.findIndex((item) => item.code === activeCode));
+  const active = items[activeIndex];
+  const previous = items[activeIndex - 1];
+  const next = items[activeIndex + 1];
+  const tabsRef = useRef<HTMLDivElement>(null);
   const scoreLabel = (code: string) =>
     scores[code] === undefined ? "미평가" : `${scores[code]}점`;
+
+  // 현재 문항 탭을 가로 스크롤의 가운데로 옮깁니다.
+  useEffect(() => {
+    const container = tabsRef.current;
+    const tab = container?.querySelector<HTMLElement>(`[data-code="${active.code}"]`);
+    if (!container || !tab) return;
+    const left =
+      tab.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
+    container.scrollTo({ left: left - (container.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+  }, [active.code]);
+
+  const selectScore = (score: number) => {
+    const isNewSelection = scores[active.code] !== score;
+    onScore(active.code, score);
+    // 점수를 고르면 다음 문항으로 넘어갑니다. 같은 점수를 다시 눌러 취소할 때는 머무릅니다.
+    if (isNewSelection && next) onActiveChange(next.code);
+  };
+
   return (
     <>
-      <div className="ymrs-tabs" role="tablist" aria-label={`${scaleName} 세부 항목`}>
+      <div className="ymrs-tabs" role="tablist" aria-label={`${scaleName} 세부 항목`} ref={tabsRef}>
         {items.map((item, index) => (
           <button
             type="button"
@@ -2228,6 +2284,7 @@ function AnchoredScale({
             aria-controls={`${idPrefix}-panel-${item.code}`}
             className={active.code === item.code ? "active" : ""}
             key={item.code}
+            data-code={item.code}
             onClick={() => onActiveChange(item.code)}
           >
             <span>{index + 1}</span>
@@ -2271,13 +2328,22 @@ function AnchoredScale({
                 className={selected ? "selected" : ""}
                 aria-pressed={selected}
                 key={anchor.score}
-                onClick={() => onScore(active.code, anchor.score)}
+                onClick={() => selectScore(anchor.score)}
               >
                 <strong>{anchor.score}</strong>
                 <span>{anchor.label}</span>
               </button>
             );
           })}
+        </div>
+        <div className="scale-stepper">
+          <button type="button" onClick={() => previous && onActiveChange(previous.code)} disabled={!previous}>
+            ← 이전 문항
+          </button>
+          <span>{activeIndex + 1} / {items.length} · 점수를 고르면 다음 문항으로 넘어갑니다</span>
+          <button type="button" onClick={() => next && onActiveChange(next.code)} disabled={!next}>
+            다음 문항 →
+          </button>
         </div>
       </article>
     </>

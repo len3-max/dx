@@ -926,7 +926,7 @@ footer span { color: #d6e7f8; }
 
 /* 공용 척도: 질문 없이 관찰로만 평가하는 문항, 척도 내 안전 경고 */
 .ymrs-reference-grid.criterion-only { grid-template-columns: 1fr; }
-.scale-alert { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; padding: 12px 14px; border: 1px solid #f3cfb9; border-radius: 12px; background: #fff2e9; color: #79462c; }
+.scale-alert { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #f3cfb9; border-radius: 12px; background: #fff2e9; color: #79462c; }
 .scale-alert > span { flex: 0 0 24px; height: 24px; border-radius: 50%; background: #ef7d3d; color: white; display: grid; place-items: center; font-size: 14px; font-weight: 800; }
 .scale-alert p { flex: 1 1 auto; margin: 0; font-size: 14px; line-height: 1.5; }
 .scale-alert button { flex: 0 0 auto; min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #ef7d3d; color: white; font-size: 13px; font-weight: 800; }
@@ -976,4 +976,16 @@ footer span { color: #d6e7f8; }
   .quick-copy-bar .quick-copy, .quick-copy-bar .quick-view { min-height: 46px; }
   main { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .app-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+
+/* 탭형 척도의 이전/다음 문항 이동 */
+.scale-stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e1e9f0; }
+.scale-stepper span { color: #607487; font-size: 13px; text-align: center; }
+.scale-stepper button { min-height: 42px; padding: 0 16px; border: 1px solid #c8dbe9; border-radius: 10px; background: white; color: #1956a2; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.scale-stepper button:hover:not(:disabled) { border-color: #1956a2; background: #eef6fd; }
+.scale-stepper button:disabled { cursor: not-allowed; opacity: .4; }
+.scale-stepper button:focus-visible { outline: 2px solid #1956a2; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .scale-stepper { display: grid; grid-template-columns: 1fr 1fr; }
+  .scale-stepper span { grid-column: 1 / -1; grid-row: 1; }
 }
