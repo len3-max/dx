@@ -1081,7 +1081,8 @@ export default function Home() {
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
   const [panssExpanded, setPanssExpanded] = useState(false);
   const [bprsExpanded, setBprsExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
   const [activeSection, setActiveSection] = useState<string>(sections[0][0]);
   const mobileNavRef = useRef<HTMLDivElement>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -1140,7 +1141,10 @@ export default function Home() {
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
   }, [hasContent]);
 
-  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(undoTimer.current);
+    window.clearTimeout(copyTimer.current);
+  }, []);
 
   // 화면 상단 35% 지점을 지난 마지막 섹션을 현재 위치로 표시합니다.
   useEffect(() => {
@@ -1392,10 +1396,33 @@ export default function Home() {
   }, [bprs, cssrsIdeationAnswered, form, hamd, hamdSeverity, hamdSuicide, highestCssrsIdeation, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
 
   const copySummary = async () => {
-    await navigator.clipboard.writeText(summaryText);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2200);
+    let succeeded = false;
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      succeeded = true;
+    } catch {
+      // 클립보드 API를 쓸 수 없는 환경(권한 거부, 비보안 연결 등)에서는 예전 방식으로 복사합니다.
+      const textarea = document.createElement("textarea");
+      textarea.value = summaryText;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        succeeded = document.execCommand("copy");
+      } catch {
+        succeeded = false;
+      }
+      textarea.remove();
+    }
+    setCopyState(succeeded ? "copied" : "failed");
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), succeeded ? 2200 : 4000);
   };
+  const copyLabel =
+    copyState === "copied" ? "복사 완료 ✓" :
+    copyState === "failed" ? "복사 실패 · 다시 시도" : "요약 복사";
 
   const exportSummary = async () => {
     const todayParts = new Intl.DateTimeFormat("ko-KR", {
@@ -1516,7 +1543,7 @@ export default function Home() {
     setActiveGroup("P");
     setPanssExpanded(false);
     setBprsExpanded(false);
-    setCopied(false);
+    setCopyState("idle");
     window.requestAnimationFrame(() =>
       window.scrollTo({ top: 0, behavior: "smooth" }),
     );
@@ -1597,6 +1624,18 @@ export default function Home() {
               </button>
             ))}
           </nav>
+          <div className="side-nav-actions">
+            <button
+              type="button"
+              className={`quick-copy ${copyState}`}
+              onClick={copySummary}
+              disabled={!hasContent}
+              aria-live="polite"
+            >
+              {copyLabel}
+            </button>
+            <button type="button" className="quick-view" onClick={() => jumpTo("summary")}>요약 보기</button>
+          </div>
         </aside>
 
         <div className="content">
@@ -2100,7 +2139,7 @@ export default function Home() {
               <div className="summary-heading">
                 <div><span>TEXT PREVIEW</span><h3>평가 기록 미리보기</h3></div>
                 <div className="summary-actions">
-                  <button type="button" onClick={copySummary}>{copied ? "복사 완료 ✓" : "전체 평가 복사"}</button>
+                  <button type="button" onClick={copySummary}>{copyState === "idle" ? "전체 평가 복사" : copyLabel}</button>
                   <button type="button" className="export-button" onClick={exportSummary}>TXT 저장 위치 선택</button>
                 </div>
               </div>
@@ -2112,6 +2151,26 @@ export default function Home() {
             <button type="button" className="reset-button" onClick={resetAssessment}>내용 전체 초기화</button>
           </div>
         </div>
+      </div>
+      <div className={`quick-copy-bar ${activeSection === "summary" ? "is-hidden" : ""}`} aria-hidden={activeSection === "summary" || undefined}>
+        <button
+          type="button"
+          className="quick-view"
+          onClick={() => jumpTo("summary")}
+          tabIndex={activeSection === "summary" ? -1 : undefined}
+        >
+          요약 보기
+        </button>
+        <button
+          type="button"
+          className={`quick-copy ${copyState}`}
+          onClick={copySummary}
+          disabled={!hasContent}
+          tabIndex={activeSection === "summary" ? -1 : undefined}
+          aria-live="polite"
+        >
+          {copyLabel}
+        </button>
       </div>
       {(undoDraft || draftRestored) && (
         <div className="app-toast" role="status" aria-live="polite">

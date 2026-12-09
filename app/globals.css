@@ -956,3 +956,24 @@ footer span { color: #d6e7f8; }
   .crisis-call span { font-size: 12px; }
   .crisis-call strong { font-size: 15px; }
 }
+
+/* 어디서든 요약 복사: 데스크톱은 사이드 메뉴, 그 외에는 하단 고정 바 */
+.quick-copy, .quick-view { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 800; white-space: nowrap; transition: background .18s, color .18s, border-color .18s; }
+.quick-copy { border: 0; background: #ffd57a; color: var(--ink); }
+.quick-copy.idle:hover:not(:disabled) { background: #ffe3a3; }
+.quick-copy.copied { background: #79be5d; color: white; }
+.quick-copy.failed { background: #c94a3a; color: white; }
+.quick-copy:disabled { cursor: not-allowed; opacity: .55; }
+.quick-view { border: 1px solid rgba(255,255,255,.55); background: transparent; color: white; }
+.quick-view:hover { background: rgba(255,255,255,.12); }
+.quick-copy:focus-visible, .quick-view:focus-visible { outline: 2px solid #ffd57a; outline-offset: 2px; }
+.side-nav-actions { display: grid; gap: 8px; margin-top: 14px; padding: 14px 4px 0; border-top: 1px solid rgba(255,255,255,.2); }
+
+.quick-copy-bar { display: none; }
+@media (max-width: 1180px) {
+  .quick-copy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #164f9d; box-shadow: 0 -8px 22px rgba(13,58,117,.18); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; transition: transform .2s ease; }
+  .quick-copy-bar.is-hidden { transform: translateY(110%); }
+  .quick-copy-bar .quick-copy, .quick-copy-bar .quick-view { min-height: 46px; }
+  main { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .app-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
