@@ -45,6 +45,7 @@ type Draft = {
   bprsScores: ScoreMap;
   phqScores: ScoreMap;
   ymrsScores: ScoreMap;
+  hamdScores: ScoreMap;
 };
 
 // 같은 브라우저 탭 안에서만 유지되고 탭을 닫으면 브라우저가 지웁니다.
@@ -57,7 +58,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const draftHasContent = (draft: Draft) =>
   Object.values(draft.form).some((value) => value.trim() !== "")
   || Object.values(draft.mseSelections).some((selected) => selected.length > 0)
-  || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores]
+  || [draft.scores, draft.bprsScores, draft.phqScores, draft.ymrsScores, draft.hamdScores]
     .some((scoreMap) => Object.values(scoreMap).some((score) => score !== undefined));
 
 const readScores = (value: unknown, items: Array<{ code: string }>): ScoreMap => {
@@ -97,11 +98,29 @@ const readDraft = (): Draft | null => {
       bprsScores: readScores(parsed.bprsScores, BPRS_ITEMS),
       phqScores: readScores(parsed.phqScores, PHQ_ITEMS),
       ymrsScores: readScores(parsed.ymrsScores, YMRS_ITEMS),
+      hamdScores: readScores(parsed.hamdScores, HAMD_ITEMS),
     };
   } catch {
     return null;
   }
 };
+
+type SectionStatus = {
+  state: "empty" | "partial" | "done";
+  badge?: string;
+  description?: string;
+  tone?: "alert";
+};
+
+const countStatus = (filled: number, total: number): SectionStatus =>
+  filled === 0
+    ? { state: "empty" }
+    : filled >= total
+      ? { state: "done", badge: "✓", description: "완료" }
+      : { state: "partial", badge: `${filled}/${total}`, description: `${total}개 중 ${filled}개 작성` };
+
+const RISK_FIELD_KEYS = ["suicideRisk", "violenceRisk", "meansAccess", "protectiveFactors", "safetyPlan"];
+const SUMMARY_FIELD_KEYS = ["impression", "medicalWorkup", "plan", "clinician"];
 
 type PanssItem = {
   code: string;
@@ -148,7 +167,7 @@ type PhqItem = {
   code: string;
   question: string;
 };
-type YmrsItem = {
+type AnchoredItem = {
   code: string;
   name: string;
   englishName: string;
@@ -176,7 +195,7 @@ const PHQ_OPTIONS = [
   { score: 3, label: "거의 매일" },
 ];
 
-const YMRS_ITEMS: YmrsItem[] = [
+const YMRS_ITEMS: AnchoredItem[] = [
   {
     code: "Y1",
     name: "고조된 기분",
@@ -384,6 +403,281 @@ const YMRS_ITEMS: YmrsItem[] = [
       "관찰되거나 보고된 행동에 대해 본인은 어떻게 생각합니까?",
     ],
     criterion: "기분장애에 따른 행동 변화를 인정하면 많아야 1점입니다. 문제를 다른 요인 탓으로 돌리면 2점, 완전히 부인하면 4점입니다.",
+  },
+];
+
+// HAM-D 17문항(Hamilton, 1960). 앵커는 원척도를 바탕으로 한 요약 번역이며, 질문은 면담 보조용 예시입니다.
+const HAMD_ITEMS: AnchoredItem[] = [
+  {
+    code: "H1",
+    name: "우울한 기분",
+    englishName: "Depressed Mood",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "질문했을 때만 슬픔·절망·무력감·무가치감을 말한다." },
+      { score: 2, label: "자발적으로 이러한 감정을 말한다." },
+      { score: 3, label: "말하지 않아도 표정·자세·목소리·눈물 경향으로 드러난다." },
+      { score: 4, label: "언어적·비언어적 표현이 사실상 이러한 감정뿐이다." },
+    ],
+    questions: [
+      "지난 한 주 동안 기분이 어떠셨습니까?",
+      "우울하거나 울적하다고 느낀 적이 있었습니까? 얼마나 자주, 얼마나 오래 그랬습니까?",
+      "울고 싶거나 실제로 운 적이 있었습니까?",
+    ],
+    criterion: "환자의 보고와 면담 중 관찰된 정서 표현을 함께 반영합니다.",
+  },
+  {
+    code: "H2",
+    name: "죄책감",
+    englishName: "Feelings of Guilt",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "자책하거나 다른 사람을 실망시켰다고 느낀다." },
+      { score: 2, label: "과거의 잘못이나 죄스러운 행동을 곱씹으며 죄책감을 느낀다." },
+      { score: 3, label: "현재의 병이 벌이라고 생각한다. 죄책망상." },
+      { score: 4, label: "비난·고발하는 목소리를 듣거나 위협적인 환시를 경험한다." },
+    ],
+    questions: [
+      "자신을 탓하거나 다른 사람을 실망시켰다고 느낀 적이 있었습니까?",
+      "과거에 잘못한 일 때문에 괴로웠습니까?",
+      "지금 아픈 것이 벌을 받는 것이라고 느낀 적이 있습니까?",
+    ],
+    criterion: "3점 이상은 망상적 확신이나 환각이 동반될 때 평가합니다.",
+  },
+  {
+    code: "H3",
+    name: "자살",
+    englishName: "Suicide",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "삶이 살 가치가 없다고 느낀다." },
+      { score: 2, label: "죽었으면 좋겠다고 바라거나 자신이 죽을 가능성을 생각한다." },
+      { score: 3, label: "자살사고 또는 자살 제스처가 있다." },
+      { score: 4, label: "자살을 시도했다. 심각한 시도는 모두 4점." },
+    ],
+    questions: [
+      "사는 것이 의미 없다고 느낀 적이 있었습니까?",
+      "죽었으면 좋겠다는 생각을 한 적이 있었습니까?",
+      "스스로 목숨을 끊는 것을 생각하거나 실제로 시도한 적이 있었습니까?",
+    ],
+    criterion: "1점 이상이면 응급 위험도 평가의 C-SSRS와 안전계획을 반드시 함께 확인합니다.",
+  },
+  {
+    code: "H4",
+    name: "초기 불면",
+    englishName: "Insomnia: Early",
+    anchors: [
+      { score: 0, label: "잠들기 어렵지 않다." },
+      { score: 1, label: "가끔 잠들기 어렵다(30분 이상)." },
+      { score: 2, label: "매일 밤 잠들기 어렵다." },
+    ],
+    questions: [
+      "잠자리에 누운 뒤 잠들기까지 얼마나 걸립니까?",
+      "지난 한 주 중 잠들기 어려웠던 밤이 며칠이었습니까?",
+    ],
+    criterion: "잠들기까지 30분 이상 걸리는 경우를 기준으로 빈도에 따라 평가합니다.",
+  },
+  {
+    code: "H5",
+    name: "중기 불면",
+    englishName: "Insomnia: Middle",
+    anchors: [
+      { score: 0, label: "어려움이 없다." },
+      { score: 1, label: "밤중에 잠을 설치거나 깊이 자지 못한다고 호소한다." },
+      { score: 2, label: "밤중에 깬다. 화장실 외의 이유로 잠자리에서 일어나면 모두 2점." },
+    ],
+    questions: [
+      "잠든 뒤 밤중에 깬 적이 있었습니까?",
+      "깨면 잠자리에서 일어났습니까? 화장실 때문이었습니까?",
+    ],
+    criterion: "화장실에 다녀온 뒤 바로 다시 잠든 경우는 포함하지 않습니다.",
+  },
+  {
+    code: "H6",
+    name: "말기 불면",
+    englishName: "Insomnia: Late",
+    anchors: [
+      { score: 0, label: "어려움이 없다." },
+      { score: 1, label: "새벽에 일찍 깨지만 다시 잠든다." },
+      { score: 2, label: "일어나면 다시 잠들지 못한다." },
+    ],
+    questions: [
+      "아침에 평소보다 일찍 깼습니까?",
+      "일찍 깬 뒤 다시 잠들 수 있었습니까?",
+    ],
+    criterion: "평소 기상 시각과 비교해 평가합니다.",
+  },
+  {
+    code: "H7",
+    name: "일과 활동",
+    englishName: "Work and Activities",
+    anchors: [
+      { score: 0, label: "어려움이 없다." },
+      { score: 1, label: "일·활동·취미와 관련해 무능력감, 피로, 쇠약감을 느낀다." },
+      { score: 2, label: "흥미를 잃었다. 직접 보고하거나 무관심·우유부단·망설임으로 드러난다." },
+      { score: 3, label: "실제 활동 시간이나 생산성이 줄었다. 입원 환자는 하루 3시간 미만 활동." },
+      { score: 4, label: "현재 병 때문에 일을 그만두었다. 입원 환자는 도움 없이 병동 일을 하지 못한다." },
+    ],
+    questions: [
+      "일이나 집안일, 취미 활동은 어떻게 지내셨습니까?",
+      "예전만큼 흥미나 의욕이 있었습니까?",
+      "하는 일의 양이나 시간이 줄었습니까?",
+    ],
+    criterion: "흥미 상실과 실제 기능 저하를 구분하여, 행동 변화가 있으면 3점 이상으로 평가합니다.",
+  },
+  {
+    code: "H8",
+    name: "지체",
+    englishName: "Retardation",
+    anchors: [
+      { score: 0, label: "말과 사고가 정상이다." },
+      { score: 1, label: "면담 중 약간의 지체가 있다." },
+      { score: 2, label: "면담 중 명백한 지체가 있다." },
+      { score: 3, label: "지체로 면담이 어렵다." },
+      { score: 4, label: "완전한 혼미 상태다." },
+    ],
+    questions: [],
+    criterion: "면담 중 관찰한 사고·말의 속도, 집중력 저하, 운동 활동 감소를 평가합니다.",
+  },
+  {
+    code: "H9",
+    name: "초조",
+    englishName: "Agitation",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "가만히 있지 못하고 꼼지락거린다." },
+      { score: 2, label: "손이나 머리카락 등을 만지작거린다." },
+      { score: 3, label: "돌아다니거나 가만히 앉아 있지 못한다." },
+      { score: 4, label: "손을 비틀고, 손톱을 물어뜯고, 머리카락을 뽑고, 입술을 깨문다." },
+    ],
+    questions: [],
+    criterion: "면담 중 관찰한 운동성 초조를 평가합니다.",
+  },
+  {
+    code: "H10",
+    name: "정신적 불안",
+    englishName: "Anxiety: Psychic",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "주관적인 긴장과 과민함이 있다." },
+      { score: 2, label: "사소한 일을 걱정한다." },
+      { score: 3, label: "표정이나 말에서 걱정스러운 태도가 드러난다." },
+      { score: 4, label: "묻지 않아도 두려움을 표현한다." },
+    ],
+    questions: [
+      "긴장되거나 신경이 곤두선 적이 있었습니까?",
+      "평소에는 신경 쓰지 않던 사소한 일까지 걱정했습니까?",
+    ],
+    criterion: "환자가 보고한 걱정·긴장과 면담 중 관찰된 불안을 함께 봅니다.",
+  },
+  {
+    code: "H11",
+    name: "신체적 불안",
+    englishName: "Anxiety: Somatic",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "경도." },
+      { score: 2, label: "중등도." },
+      { score: 3, label: "고도." },
+      { score: 4, label: "기능을 할 수 없을 정도다." },
+    ],
+    questions: [
+      "불안할 때 입 마름, 소화불량, 설사, 복통, 트림이 있었습니까?",
+      "가슴 두근거림, 두통, 과호흡, 한숨, 잦은 소변, 땀이 있었습니까?",
+    ],
+    criterion: "불안에 동반되는 위장관·심혈관·호흡기·비뇨기 증상과 발한의 정도를 평가합니다. 복용 약물 부작용과 구분합니다.",
+  },
+  {
+    code: "H12",
+    name: "위장관 신체증상",
+    englishName: "Somatic Symptoms: Gastrointestinal",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "식욕이 줄었지만 권하지 않아도 먹는다. 복부가 무겁다." },
+      { score: 2, label: "권하지 않으면 먹기 어렵다. 위장 증상으로 약을 요청하거나 필요로 한다." },
+    ],
+    questions: [
+      "식욕은 어떻습니까?",
+      "다른 사람이 권해야 겨우 먹습니까?",
+    ],
+    criterion: "우울과 관련된 식욕 저하를 중심으로 평가합니다.",
+  },
+  {
+    code: "H13",
+    name: "일반 신체증상",
+    englishName: "Somatic Symptoms: General",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "팔다리·등·머리가 무겁거나 아프고, 근육통, 기력 상실, 피로감이 있다." },
+      { score: 2, label: "분명한 증상이 있으면 모두 2점." },
+    ],
+    questions: [
+      "기운이 없거나 쉽게 피곤했습니까?",
+      "몸이 무겁거나 여기저기 아픈 곳이 있었습니까?",
+    ],
+    criterion: "피로, 기력 저하, 무거움, 통증을 평가합니다.",
+  },
+  {
+    code: "H14",
+    name: "성적 증상",
+    englishName: "Genital Symptoms",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "경도." },
+      { score: 2, label: "고도." },
+    ],
+    questions: [
+      "성적 관심이나 욕구에 변화가 있었습니까?",
+      "월경에 변화가 있었습니까? (해당 시)",
+    ],
+    criterion: "성욕 감소, 월경 장애 등을 평가합니다. 정보가 부족하면 평가 불가로 기록하는 것을 고려합니다.",
+  },
+  {
+    code: "H15",
+    name: "건강염려증",
+    englishName: "Hypochondriasis",
+    anchors: [
+      { score: 0, label: "없다." },
+      { score: 1, label: "자기 몸에 몰두한다." },
+      { score: 2, label: "건강에 집착한다." },
+      { score: 3, label: "자주 호소하고 도움을 요청한다." },
+      { score: 4, label: "건강염려 망상이 있다." },
+    ],
+    questions: [
+      "몸이나 건강 상태에 대해 많이 걱정했습니까?",
+      "심각한 병이 있다고 생각합니까?",
+    ],
+    criterion: "실제 신체질환에 대한 적절한 걱정과 구분합니다.",
+  },
+  {
+    code: "H16",
+    name: "체중 감소",
+    englishName: "Loss of Weight",
+    anchors: [
+      { score: 0, label: "체중 감소가 없다." },
+      { score: 1, label: "현재 병과 관련된 체중 감소 가능성이 있다." },
+      { score: 2, label: "환자 보고상 분명한 체중 감소가 있다." },
+    ],
+    questions: [
+      "우울해진 뒤 체중이 줄었습니까? 얼마나 줄었습니까?",
+      "옷이 헐렁해졌다는 느낌이 있습니까?",
+    ],
+    criterion: "병력으로 평가합니다. 매주 체중을 잰 경우: 주당 0.5kg 미만 감소 0점, 0.5kg 이상 1점, 1kg 이상 2점.",
+  },
+  {
+    code: "H17",
+    name: "병식",
+    englishName: "Insight",
+    anchors: [
+      { score: 0, label: "우울하고 병이 있음을 인정한다." },
+      { score: 1, label: "병을 인정하지만 음식·날씨·과로·바이러스·휴식 부족 등의 탓으로 돌린다." },
+      { score: 2, label: "병이 있음을 전적으로 부인한다." },
+    ],
+    questions: [
+      "지금 겪고 있는 문제가 무엇 때문이라고 생각합니까?",
+      "치료가 필요하다고 생각합니까?",
+    ],
+    criterion: "우울 증상을 병으로 인식하는 정도를 평가합니다.",
   },
 ];
 
@@ -764,6 +1058,7 @@ const sections = [
   ["history", "병력"],
   ["mse", "정신상태검사"],
   ["phq9", "PHQ-9"],
+  ["hamd", "HAM-D"],
   ["risk", "위험도"],
   ["ymrs", "YMRS"],
   ["panss", "PANSS"],
@@ -778,21 +1073,25 @@ export default function Home() {
   const [bprsScores, setBprsScores] = useState<ScoreMap>(() => emptyScores(BPRS_ITEMS));
   const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
   const [ymrsScores, setYmrsScores] = useState<ScoreMap>(() => emptyScores(YMRS_ITEMS));
+  const [hamdScores, setHamdScores] = useState<ScoreMap>(() => emptyScores(HAMD_ITEMS));
   const [mseSelections, setMseSelections] = useState<Record<string, string[]>>({});
   const [activeMseSection, setActiveMseSection] = useState(MSE_SECTIONS[0].key);
   const [activeYmrsItem, setActiveYmrsItem] = useState(YMRS_ITEMS[0].code);
+  const [activeHamdItem, setActiveHamdItem] = useState(HAMD_ITEMS[0].code);
   const [activeGroup, setActiveGroup] = useState<"P" | "N" | "G">("P");
   const [panssExpanded, setPanssExpanded] = useState(false);
   const [bprsExpanded, setBprsExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(sections[0][0]);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [undoDraft, setUndoDraft] = useState<Draft | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
 
   const draft = useMemo<Draft>(
-    () => ({ form, mseSelections, scores, bprsScores, phqScores, ymrsScores }),
-    [bprsScores, form, mseSelections, phqScores, scores, ymrsScores],
+    () => ({ form, mseSelections, scores, bprsScores, phqScores, ymrsScores, hamdScores }),
+    [bprsScores, form, hamdScores, mseSelections, phqScores, scores, ymrsScores],
   );
   const hasContent = useMemo(() => draftHasContent(draft), [draft]);
 
@@ -803,6 +1102,7 @@ export default function Home() {
     setBprsScores(next.bprsScores);
     setPhqScores(next.phqScores);
     setYmrsScores(next.ymrsScores);
+    setHamdScores(next.hamdScores);
   }, []);
 
   // 새로고침·실수로 인한 이탈 후에도 같은 탭에서 이어서 작성할 수 있도록 복원합니다.
@@ -842,6 +1142,47 @@ export default function Home() {
 
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
+  // 화면 상단 35% 지점을 지난 마지막 섹션을 현재 위치로 표시합니다.
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const marker = window.innerHeight * 0.35;
+      let current: string = sections[0][0];
+      for (const [id] of sections) {
+        const element = document.getElementById(id);
+        if (element && element.getBoundingClientRect().top <= marker) current = id;
+      }
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom) current = sections[sections.length - 1][0];
+      setActiveSection(current);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
+  // 모바일 가로 메뉴에서 현재 섹션 버튼이 보이도록 가운데로 옮깁니다.
+  useEffect(() => {
+    const container = mobileNavRef.current;
+    if (!container || container.offsetParent === null) return;
+    const button = container.querySelector<HTMLElement>(`[data-section="${activeSection}"]`);
+    if (!button) return;
+    container.scrollTo({
+      left: button.offsetLeft - (container.clientWidth - button.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [activeSection]);
+
   const setField = (key: string, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
@@ -879,6 +1220,15 @@ export default function Home() {
     phqTotal <= 19 ? "중고도" : "고도";
   const phqInterpretation = !phq.started ? "미시행" : phq.complete ? phqSeverity : "응답 진행 중";
 
+  const hamd = useMemo(() => scaleProgress(HAMD_ITEMS, hamdScores), [hamdScores]);
+  // Zimmerman et al. (2013) 권고 구간
+  const hamdSeverity =
+    hamd.total <= 7 ? "정상" :
+    hamd.total <= 16 ? "경도 우울" :
+    hamd.total <= 23 ? "중등도 우울" : "고도 우울";
+  const hamdInterpretation = !hamd.started ? "미시행" : hamd.complete ? hamdSeverity : "평가 진행 중";
+  const hamdSuicide = hamdScores.H3;
+
   const ymrs = useMemo(() => scaleProgress(YMRS_ITEMS, ymrsScores), [ymrsScores]);
   const ymrsTotal = ymrs.total;
   const ymrsSeverity =
@@ -893,6 +1243,42 @@ export default function Home() {
     (highest, item) => form[item.key] === "예" ? Math.max(highest, item.level) : highest,
     0,
   );
+
+  const sectionStatus = useMemo<Record<string, SectionStatus>>(() => {
+    const filled = (key: string) => Boolean(form[key]?.trim());
+    const patientRequired = ["name", "sex", "age"].filter(filled).length;
+    const patientAny = ["name", "sex", "age", "patientId", "assessmentDate", "informant", "patientNote"].some(filled);
+    const riskLevel = form.riskLevel;
+    const riskStarted =
+      Object.keys(form).some((key) => key.startsWith("cssrs") && filled(key))
+      || RISK_FIELD_KEYS.some(filled);
+    return {
+      patient: patientAny && patientRequired === 0
+        ? { state: "partial", badge: "0/3", description: "필수 3개 중 0개 작성" }
+        : countStatus(patientRequired, 3),
+      history: countStatus(HISTORY_FIELDS.filter(([key]) => filled(key)).length, HISTORY_FIELDS.length),
+      mse: countStatus(
+        MSE_SECTIONS.filter((section) => mseSelections[section.key]?.length || filled(`mse_${section.key}`)).length,
+        MSE_SECTIONS.length,
+      ),
+      phq9: countStatus(phq.answered, phq.count),
+      hamd: countStatus(hamd.answered, hamd.count),
+      risk: riskLevel
+        ? {
+          state: "done",
+          badge: riskLevel,
+          description: `종합 위험도 ${riskLevel}`,
+          tone: riskLevel === "높음" || riskLevel === "임박" ? "alert" : undefined,
+        }
+        : riskStarted
+          ? { state: "partial", badge: "작성 중", description: "종합 위험도 미선택" }
+          : { state: "empty" },
+      ymrs: countStatus(ymrs.answered, ymrs.count),
+      panss: countStatus(panss.all.answered, panss.all.count),
+      bprs: countStatus(bprs.answered, bprs.count),
+      summary: countStatus(SUMMARY_FIELD_KEYS.filter(filled).length, SUMMARY_FIELD_KEYS.length),
+    };
+  }, [bprs, form, hamd, mseSelections, panss, phq, ymrs]);
 
   const summaryText = useMemo(() => {
     const value = (key: string) => form[key]?.trim();
@@ -956,6 +1342,10 @@ export default function Home() {
         phq.complete
           ? `[PHQ-9]\n총점 ${phq.total}/27 (${phqSeverity})`
           : `[PHQ-9]\n미완료: ${phq.answered}/9문항 응답, 부분합 ${phq.total}점 (해석 보류)`,
+      !hamd.started ? "" :
+        `[HAM-D 17]\n${hamd.complete
+          ? `총점 ${hamd.total}/52 (${hamdSeverity})`
+          : `미완료: ${hamd.answered}/17문항 평가, 부분합 ${hamd.total}점 (해석 보류)`}${hamdSuicide !== undefined && hamdSuicide > 0 ? `\n- 3번 자살 문항 ${hamdSuicide}점` : ""}`,
       makeSection("위험도 평가", [
         cssrsIdeationResponses ? `- C-SSRS 자살사고: ${cssrsIdeationResponses}` : undefined,
         cssrsIdeationAnswered ? `- 자살사고 최고 심각도: ${highestCssrsIdeation}/5` : undefined,
@@ -999,7 +1389,7 @@ export default function Home() {
     ].filter(Boolean).join("\n");
 
     return `${header}\n\n${sections.join("\n\n")}\n\n※ 본 기록은 임상 판단을 보조하기 위한 평가 요약이며, 최종 진단과 처분은 담당 의료진의 종합 판단에 따릅니다.`;
-  }, [bprs, cssrsIdeationAnswered, form, highestCssrsIdeation, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
+  }, [bprs, cssrsIdeationAnswered, form, hamd, hamdSeverity, hamdSuicide, highestCssrsIdeation, mseSelections, panss, phq, phqSeverity, ymrs, ymrsSeverity]);
 
   const copySummary = async () => {
     await navigator.clipboard.writeText(summaryText);
@@ -1117,10 +1507,12 @@ export default function Home() {
     setMseSelections({});
     setPhqScores(emptyScores(PHQ_ITEMS));
     setYmrsScores(emptyScores(YMRS_ITEMS));
+    setHamdScores(emptyScores(HAMD_ITEMS));
     setScores(emptyScores(PANSS_ITEMS));
     setBprsScores(emptyScores(BPRS_ITEMS));
     setActiveMseSection(MSE_SECTIONS[0].key);
     setActiveYmrsItem(YMRS_ITEMS[0].code);
+    setActiveHamdItem(HAMD_ITEMS[0].code);
     setActiveGroup("P");
     setPanssExpanded(false);
     setBprsExpanded(false);
@@ -1135,8 +1527,6 @@ export default function Home() {
 
   const activeMse = MSE_SECTIONS.find((section) => section.key === activeMseSection)
     || MSE_SECTIONS[0];
-  const activeYmrs = YMRS_ITEMS.find((item) => item.code === activeYmrsItem)
-    || YMRS_ITEMS[0];
 
   return (
     <main>
@@ -1157,11 +1547,19 @@ export default function Home() {
       </header>
 
       <nav className="mobile-section-nav" aria-label="평가 항목 바로가기">
-        <div>
+        <div ref={mobileNavRef}>
           {sections.map(([id, label], index) => (
-            <button type="button" key={id} onClick={() => jumpTo(id)}>
+            <button
+              type="button"
+              key={id}
+              data-section={id}
+              className={activeSection === id ? "active" : ""}
+              aria-current={activeSection === id ? "location" : undefined}
+              onClick={() => jumpTo(id)}
+            >
               <span>{String(index + 1).padStart(2, "0")}</span>
               {label}
+              <NavBadge status={sectionStatus[id]} />
             </button>
           ))}
         </div>
@@ -1198,8 +1596,15 @@ export default function Home() {
           <strong className="side-nav-title">평가 항목</strong>
           <nav>
             {sections.map(([id, label], index) => (
-              <button key={id} onClick={() => jumpTo(id)}>
+              <button
+                type="button"
+                key={id}
+                className={activeSection === id ? "active" : ""}
+                aria-current={activeSection === id ? "location" : undefined}
+                onClick={() => jumpTo(id)}
+              >
                 <span>{String(index + 1).padStart(2, "0")}</span>{label}
+                <NavBadge status={sectionStatus[id]} />
               </button>
             ))}
           </nav>
@@ -1211,7 +1616,7 @@ export default function Home() {
               <div className="eyebrow">EMERGENCY PSYCHIATRY</div>
               <h2>ER PSY Note</h2>
             </div>
-            <p>필수 임상정보와 정신상태검사, PHQ-9·YMRS·PANSS·BPRS를 구조화해 기록한 뒤 진료기록용 텍스트로 복사할 수 있습니다.</p>
+            <p>필수 임상정보와 정신상태검사, PHQ-9·HAM-D·YMRS·PANSS·BPRS를 구조화해 기록한 뒤 진료기록용 텍스트로 복사할 수 있습니다.</p>
           </section>
 
           <Section id="patient" number="01" title="환자 정보" description="환자 식별 정보와 평가 시점을 기록합니다.">
@@ -1371,7 +1776,51 @@ export default function Home() {
             <p className="scale-note">PHQ-9은 선별 및 증상 심각도 참고 도구입니다. 절단점만으로 진단하지 말고 면담과 임상 판단을 함께 적용하세요.</p>
           </Section>
 
-          <Section id="risk" number="05" title="응급 위험도 평가" description="현재의 자·타해 위험과 즉시 필요한 안전조치를 확인합니다." urgent>
+          <Section id="hamd" number="05" title="HAM-D · 해밀턴 우울척도" description="지난 한 주의 증상을 면담과 관찰로 평가하는 임상가 평정 척도입니다. 17문항 판으로 채점합니다.">
+            <div className="scale-overview">
+              <div className="scale-total">
+                <span>HAM-D 총점</span>
+                <strong>{hamd.total}</strong>
+                <small>/ 52</small>
+              </div>
+              <div className="scale-result">
+                <span>현재 해석</span>
+                <strong>{hamdInterpretation}</strong>
+                <small>{hamd.answered}/17문항 평가 · {hamd.complete ? "점수가 높을수록 우울 증상이 심함" : "17문항 모두 평가해야 해석됩니다"}</small>
+              </div>
+              <div className="scale-cutoffs">
+                <b>평가 원칙</b>
+                <span>지난 한 주를 기준으로 평가</span>
+                <span>8·9번(지체·초조)은 면담 중 관찰로 평가</span>
+              </div>
+            </div>
+            <div className="severity-legend" aria-label="HAM-D 결과 해석 기준">
+              <b>결과 해석</b>
+              <span className={hamd.complete && hamd.total <= 7 ? "active" : ""}>0–7 정상</span>
+              <span className={hamd.complete && hamd.total >= 8 && hamd.total <= 16 ? "active" : ""}>8–16 경도</span>
+              <span className={hamd.complete && hamd.total >= 17 && hamd.total <= 23 ? "active" : ""}>17–23 중등도</span>
+              <span className={hamd.complete && hamd.total >= 24 ? "active" : ""}>24–52 고도</span>
+            </div>
+            {hamdSuicide !== undefined && hamdSuicide > 0 && (
+              <div className="scale-alert" role="alert">
+                <span>!</span>
+                <p><b>자살 문항 {hamdSuicide}점</b> 응급 위험도 평가에서 C-SSRS와 안전조치를 이어서 확인하세요.</p>
+                <button type="button" onClick={() => jumpTo("risk")}>위험도 평가로 이동</button>
+              </div>
+            )}
+            <AnchoredScale
+              scaleName="HAM-D"
+              idPrefix="hamd"
+              items={HAMD_ITEMS}
+              scores={hamdScores}
+              activeCode={activeHamdItem}
+              onActiveChange={setActiveHamdItem}
+              onScore={(code, score) => setHamdScores(toggleScore(code, score))}
+            />
+            <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
+          </Section>
+
+          <Section id="risk" number="06" title="응급 위험도 평가" description="현재의 자·타해 위험과 즉시 필요한 안전조치를 확인합니다." urgent>
             <div className="risk-alert"><span>!</span><p><b>위험이 임박한 경우</b> 평가 입력을 중단하고 기관의 응급 안전 프로토콜을 즉시 시행하세요.</p></div>
             <div className="cssrs-panel">
               <div className="cssrs-heading">
@@ -1526,7 +1975,7 @@ export default function Home() {
             </div>
           </Section>
 
-          <Section id="ymrs" number="06" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
+          <Section id="ymrs" number="07" title="YMRS · 조증평가척도" description="지난 한 주의 환자 보고, 직접 관찰 및 외부 정보를 종합하여 11개 항목을 평가합니다.">
             <div className="scale-overview ymrs-overview">
               <div className="scale-total">
                 <span>YMRS 총점</span>
@@ -1552,69 +2001,19 @@ export default function Home() {
               <span className={ymrs.complete && ymrsTotal >= 26 && ymrsTotal <= 37 ? "active" : ""}>26–37 중등도 조증</span>
               <span className={ymrs.complete && ymrsTotal >= 38 ? "active" : ""}>38–60 중증 조증</span>
             </div>
-            <div className="ymrs-tabs" role="tablist" aria-label="YMRS 세부 항목">
-              {YMRS_ITEMS.map((item, index) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeYmrsItem === item.code}
-                  aria-controls={`ymrs-panel-${item.code}`}
-                  className={activeYmrsItem === item.code ? "active" : ""}
-                  key={item.code}
-                  onClick={() => setActiveYmrsItem(item.code)}
-                >
-                  <span>{index + 1}</span>
-                  <b>{item.name}</b>
-                  <small>{ymrsScores[item.code] === undefined ? "미평가" : `${ymrsScores[item.code]}점`}</small>
-                </button>
-              ))}
-            </div>
-            <article className="ymrs-panel" id={`ymrs-panel-${activeYmrs.code}`} role="tabpanel">
-              <div className="ymrs-panel-heading">
-                <div>
-                  <span>{activeYmrs.code}</span>
-                  <div><h3>{activeYmrs.name}</h3><small>{activeYmrs.englishName}</small></div>
-                </div>
-                <strong>{ymrsScores[activeYmrs.code] === undefined ? "미평가" : `${ymrsScores[activeYmrs.code]}점`}</strong>
-              </div>
-              <div className="ymrs-reference-grid">
-                <section className="ymrs-questions">
-                  <h4>표준질문</h4>
-                  <ul>
-                    {activeYmrs.questions.map((question) => <li key={question}>{question}</li>)}
-                  </ul>
-                </section>
-                <aside className="ymrs-criterion">
-                  <h4>평가기준</h4>
-                  <p>{activeYmrs.criterion}</p>
-                </aside>
-              </div>
-              <div className="ymrs-anchor-heading">
-                <h4>점수 선택</h4>
-                <span>해당 항목의 지난 한 주 중 가장 심한 상태를 기준으로 선택</span>
-              </div>
-              <div className="ymrs-anchors">
-                {activeYmrs.anchors.map((anchor) => {
-                  const selected = ymrsScores[activeYmrs.code] === anchor.score;
-                  return (
-                    <button
-                      type="button"
-                      className={selected ? "selected" : ""}
-                      aria-pressed={selected}
-                      key={anchor.score}
-                      onClick={() => setYmrsScores(toggleScore(activeYmrs.code, anchor.score))}
-                    >
-                      <strong>{anchor.score}</strong>
-                      <span>{anchor.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </article>
+            <AnchoredScale
+              scaleName="YMRS"
+              idPrefix="ymrs"
+              items={YMRS_ITEMS}
+              scores={ymrsScores}
+              activeCode={activeYmrsItem}
+              onActiveChange={setActiveYmrsItem}
+              onScore={(code, score) => setYmrsScores(toggleScore(code, score))}
+            />
             <p className="scale-note">YMRS는 교육받은 임상가가 환자 면담과 행동 관찰, 가족·치료진의 보고를 종합해 시행합니다. 결과 구간은 참고용이며 진단을 대신하지 않습니다.</p>
           </Section>
 
-          <Section id="panss" number="07" title="PANSS" description="지난 1주간의 증상을 면담과 관찰, 정보제공자 자료를 종합하여 1–7점으로 평가합니다.">
+          <Section id="panss" number="08" title="PANSS" description="지난 1주간의 증상을 면담과 관찰, 정보제공자 자료를 종합하여 1–7점으로 평가합니다.">
             <ScaleToggle
               expanded={panssExpanded}
               onToggle={() => setPanssExpanded((current) => !current)}
@@ -1660,7 +2059,7 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="bprs" number="08" title="BPRS" description="간편 정신과적 평가 척도의 18개 증상을 언어적 보고와 행동 관찰을 바탕으로 1–7점 평가합니다.">
+          <Section id="bprs" number="09" title="BPRS" description="간편 정신과적 평가 척도의 18개 증상을 언어적 보고와 행동 관찰을 바탕으로 1–7점 평가합니다.">
             <ScaleToggle
               expanded={bprsExpanded}
               onToggle={() => setBprsExpanded((current) => !current)}
@@ -1709,7 +2108,7 @@ export default function Home() {
             )}
           </Section>
 
-          <Section id="summary" number="09" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
+          <Section id="summary" number="10" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
             <div className="stack">
               <Field label="진단적 인상"><textarea rows={3} value={form.impression || ""} onChange={(e) => setField("impression", e.target.value)} placeholder="주요 진단 및 감별진단, 근거" /></Field>
               <Field label="의학적 감별 / 검사"><textarea rows={3} value={form.medicalWorkup || ""} onChange={(e) => setField("medicalWorkup", e.target.value)} placeholder="섬망·물질·신경학적/내과적 원인 평가, 검사 결과" /></Field>
@@ -1755,6 +2154,104 @@ export default function Home() {
         <span className="developer-credit">Developed by JB, Last updated 2026-07-31</span>
       </footer>
     </main>
+  );
+}
+
+function AnchoredScale({
+  scaleName,
+  idPrefix,
+  items,
+  scores,
+  activeCode,
+  onActiveChange,
+  onScore,
+}: {
+  scaleName: string;
+  idPrefix: string;
+  items: AnchoredItem[];
+  scores: ScoreMap;
+  activeCode: string;
+  onActiveChange: (code: string) => void;
+  onScore: (code: string, score: number) => void;
+}) {
+  const active = items.find((item) => item.code === activeCode) || items[0];
+  const scoreLabel = (code: string) =>
+    scores[code] === undefined ? "미평가" : `${scores[code]}점`;
+  return (
+    <>
+      <div className="ymrs-tabs" role="tablist" aria-label={`${scaleName} 세부 항목`}>
+        {items.map((item, index) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={active.code === item.code}
+            aria-controls={`${idPrefix}-panel-${item.code}`}
+            className={active.code === item.code ? "active" : ""}
+            key={item.code}
+            onClick={() => onActiveChange(item.code)}
+          >
+            <span>{index + 1}</span>
+            <b>{item.name}</b>
+            <small>{scoreLabel(item.code)}</small>
+          </button>
+        ))}
+      </div>
+      <article className="ymrs-panel" id={`${idPrefix}-panel-${active.code}`} role="tabpanel">
+        <div className="ymrs-panel-heading">
+          <div>
+            <span>{active.code}</span>
+            <div><h3>{active.name}</h3><small>{active.englishName}</small></div>
+          </div>
+          <strong>{scoreLabel(active.code)}</strong>
+        </div>
+        <div className={`ymrs-reference-grid ${active.questions.length ? "" : "criterion-only"}`}>
+          {active.questions.length > 0 && (
+            <section className="ymrs-questions">
+              <h4>표준질문</h4>
+              <ul>
+                {active.questions.map((question) => <li key={question}>{question}</li>)}
+              </ul>
+            </section>
+          )}
+          <aside className="ymrs-criterion">
+            <h4>평가기준</h4>
+            <p>{active.criterion}</p>
+          </aside>
+        </div>
+        <div className="ymrs-anchor-heading">
+          <h4>점수 선택</h4>
+          <span>해당 항목의 지난 한 주 중 가장 심한 상태를 기준으로 선택</span>
+        </div>
+        <div className="ymrs-anchors">
+          {active.anchors.map((anchor) => {
+            const selected = scores[active.code] === anchor.score;
+            return (
+              <button
+                type="button"
+                className={selected ? "selected" : ""}
+                aria-pressed={selected}
+                key={anchor.score}
+                onClick={() => onScore(active.code, anchor.score)}
+              >
+                <strong>{anchor.score}</strong>
+                <span>{anchor.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </article>
+    </>
+  );
+}
+
+function NavBadge({ status }: { status?: SectionStatus }) {
+  if (!status || status.state === "empty" || !status.badge) return null;
+  const className = ["nav-badge", status.state, status.tone].filter(Boolean).join(" ");
+  return (
+    <span className={className}>
+      <span aria-hidden="true">{status.badge}</span>
+      <span className="sr-only">, {status.description}</span>
+    </span>
   );
 }
 
