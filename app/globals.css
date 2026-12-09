@@ -176,6 +176,7 @@ input:focus, textarea:focus, select:focus { border-color: #45806e; box-shadow: 0
 .code-b { background: #ece8f5; color: #64518d; }
 .bprs-list { border-top: 1px solid var(--line); margin-top: 20px; }
 .item-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.item-title-line .item-english { color: #677786; font-size: 13px; font-weight: 600; }
 .item-title-line small { padding: 3px 7px; border-radius: 999px; background: #eef2f0; color: #5f6f69; font-size: 12px; font-weight: 700; }
 .score-buttons { display: flex; gap: 4px; padding-top: 2px; }
 .score-buttons button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #d7dfdb; background: white; color: #61726a; font-size: 13px; }
