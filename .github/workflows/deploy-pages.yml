@@ -35,28 +35,10 @@ jobs:
         run: npm run build:github-pages
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_BASE_PATH: /dx
-          NEXT_PUBLIC_SITE_URL: https://jnuhpsy.com/dx
-
-      # Serve the app at jnuhpsy.com/dx and send the bare domain there.
-      - name: Assemble site for jnuhpsy.com
-        run: |
-          mkdir -p _site
-          mv out _site/dx
-          echo "jnuhpsy.com" > _site/CNAME
-          cat > _site/index.html <<'HTML'
-          <!DOCTYPE html>
-          <html lang="ko">
-            <head>
-              <meta charset="utf-8">
-              <title>JNUH PSY</title>
-              <meta http-equiv="refresh" content="0; url=/dx/">
-              <link rel="canonical" href="https://jnuhpsy.com/dx/">
-            </head>
-            <body><a href="/dx/">jnuhpsy.com/dx</a></body>
-          </html>
-          HTML
-          cp _site/index.html _site/404.html
+          # The account site (len3-max.github.io) owns jnuhpsy.com, so this
+          # repository is served at jnuhpsy.com/<repository-name>.
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_SITE_URL: https://jnuhpsy.com/${{ github.event.repository.name }}
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -64,7 +46,7 @@ jobs:
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./_site
+          path: ./out
 
   deploy:
     environment:
