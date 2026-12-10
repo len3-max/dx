@@ -1811,7 +1811,7 @@ export default function Home() {
     ].filter(Boolean);
 
     const header = [
-      "[정신건강의학과 응급 평가]",
+      "[정신건강의학과 환자 평가]",
       value("assessmentDate") ? `평가일시: ${value("assessmentDate")}` : undefined,
     ].filter(Boolean).join("\n");
 
