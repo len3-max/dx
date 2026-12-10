@@ -1379,6 +1379,9 @@ const SCALE_SUBSECTIONS = [
 const SCALE_IDS: readonly string[] = SCALE_SUBSECTIONS.map(([id]) => id);
 // 스크롤 위치 추적에 쓰는 순서: 평가척도 섹션 바로 뒤에 하위섹션이 이어집니다.
 const TRACKED_IDS: string[] = sections.flatMap(([id]) => (id === "scales" ? [id, ...SCALE_IDS] : [id]));
+// 내비게이션에 고정 표시하는 환자 요약의 성별 약어
+const SEX_SHORT: Record<string, string> = { 남성: "M", 여성: "F", "기타/미상": "기타" };
+
 /** 하위섹션이면 상위 섹션 id를, 아니면 그대로 돌려줍니다. */
 const topLevelOf = (id: string) => (SCALE_IDS.includes(id) ? "scales" : id);
 
@@ -1973,6 +1976,13 @@ export default function Home() {
     );
   };
 
+  // 이름·성별·나이 중 입력된 것만 "홍길동 · M · 45세" 형태로 보여 줍니다.
+  const patientSummary = [
+    form.name?.trim(),
+    form.sex ? SEX_SHORT[form.sex] ?? form.sex : undefined,
+    form.age?.trim() ? `${form.age.trim()}세` : undefined,
+  ].filter(Boolean).join(" · ");
+
   const jumpTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -1980,7 +1990,7 @@ export default function Home() {
     || MSE_SECTIONS[0];
 
   return (
-    <main>
+    <main className={patientSummary ? "has-patient" : undefined}>
       <header className="topbar">
         <div className="brand">
           <Image className="brand-emblem" src={`${assetBasePath}/jnuh-emblem.png`} alt="제주대학교병원 엠블럼" width={46} height={46} unoptimized priority />
@@ -2014,6 +2024,11 @@ export default function Home() {
             </button>
           ))}
         </div>
+        {patientSummary && (
+          <button type="button" className="patient-pin mobile" onClick={() => jumpTo("patient")} aria-label={`환자 정보: ${patientSummary}. 환자 정보로 이동`}>
+            <span>환자</span><b>{patientSummary}</b>
+          </button>
+        )}
       </nav>
 
       <section className="crisis-strip" aria-label="24시간 상담전화">
@@ -2046,6 +2061,11 @@ export default function Home() {
                   <span>{String(index + 1).padStart(2, "0")}</span>{label}
                   <NavBadge status={sectionStatus[id]} />
                 </button>
+                {id === "patient" && patientSummary && (
+                  <button type="button" className="patient-pin side" onClick={() => jumpTo("patient")} aria-label={`환자 정보: ${patientSummary}. 환자 정보로 이동`}>
+                    <b>{patientSummary}</b>
+                  </button>
+                )}
                 {id === "scales" && (
                   <div className="side-nav-sub">
                     {SCALE_SUBSECTIONS.map(([subId, subLabel]) => (

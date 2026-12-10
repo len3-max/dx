@@ -1313,3 +1313,30 @@ footer span { color: #d6e7f8; }
   .dsm-just-met button { width: 44px; height: 44px; }
 }
 .dsm-symptom-group .ddx-chips[hidden] { display: none; }
+
+/* 환자 요약: 내비게이션의 환자 정보 아래에 고정 표시 */
+.patient-pin { border: 0; font: inherit; text-align: left; cursor: pointer; }
+.patient-pin b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.side-nav nav .patient-pin.side { height: auto; margin: 2px 0 6px 32px; padding: 6px 10px; border: 1px solid rgba(255,214,122,.55); border-radius: 8px; background: rgba(255,255,255,.12); color: white; display: flex; font-size: 13.5px; }
+.side-nav nav .patient-pin.side:hover { padding-left: 10px; background: rgba(255,255,255,.2); }
+.patient-pin.mobile { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 1720px; margin: 0 auto; min-height: 36px; padding: 0 20px; border-top: 1px solid rgba(255,255,255,.2); background: #0f4a92; color: white; font-size: 14px; }
+.patient-pin.mobile span { flex: 0 0 auto; padding: 1px 8px; border-radius: 999px; background: #ffd57a; color: #182536; font-size: 12px; font-weight: 800; }
+.patient-pin.mobile:hover { background: #134f9a; }
+/* 환자 요약 줄 높이만큼 섹션 이동 위치를 내립니다. */
+.has-patient .form-section, .has-patient .form-subsection { scroll-margin-top: 204px; }
+@media (max-width: 1050px) {
+  .has-patient .form-section, .has-patient .form-subsection { scroll-margin-top: 194px; }
+}
+@media (max-width: 760px) {
+  .has-patient .form-section, .has-patient .form-subsection { scroll-margin-top: 172px; }
+}
+@media (min-width: 1181px) {
+  .patient-pin.mobile { display: none; }
+  .has-patient .form-section, .has-patient .form-subsection { scroll-margin-top: 86px; }
+}
+.mobile-section-nav .patient-pin.mobile { flex: none; min-width: 0; height: 40px; min-height: 40px; justify-content: flex-start; scroll-snap-align: none; }
+.mobile-section-nav .patient-pin.mobile { width: 100%; padding: 0 20px; border-right: 0; border-top: 1px solid rgba(255,255,255,.2); background: #0f4a92; color: white; gap: 8px; font-size: 14px; font-weight: 700; }
+.mobile-section-nav .patient-pin.mobile span { padding: 1px 8px; border-radius: 999px; background: #ffd57a; color: #182536; font: 800 12px/1.5 inherit; font-family: inherit; }
+@media (max-width: 760px) {
+  .mobile-section-nav .patient-pin.mobile { padding: 0 14px; font-size: 13.5px; }
+}
