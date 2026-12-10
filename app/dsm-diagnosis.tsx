@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   DSM_CHAPTERS,
+  DSM_DISORDERS,
   DSM_DURATIONS,
   DSM_FACTS,
   DSM_SYMPTOM_GROUPS,
@@ -87,6 +88,17 @@ const SOURCE_LABEL: Record<DsmSource, string> = {
 
 const STATUS_ICON: Record<DsmStatus, string> = { met: "✓", unknown: "?", notmet: "✕" };
 
+// 휴대폰 폭에서는 증상 영역을 접어 둡니다. 서버 렌더링에서는 넓은 화면으로 봅니다.
+const COMPACT_QUERY = "(max-width: 760px)";
+const subscribeCompact = (onChange: () => void) => {
+  const query = window.matchMedia(COMPACT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const useCompact = () => useSyncExternalStore(subscribeCompact, () => window.matchMedia(COMPACT_QUERY).matches, () => false);
+
+const JUST_MET_MS = 8000;
+
 export function DsmDiagnosis({
   form,
   setField,
@@ -106,6 +118,8 @@ export function DsmDiagnosis({
   const [showWeak, setShowWeak] = useState(false);
   const [chapter, setChapter] = useState<DsmChapter | "all">("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const compact = useCompact();
 
   const selectedSymptoms = DSM_SYMPTOMS.filter((symptom) => form[symptomKey(symptom.key)] === "present");
   const mseSuggested = [...new Set(Object.values(mseSelections).flatMap((findings) =>
@@ -118,8 +132,33 @@ export function DsmDiagnosis({
   const visible = showAll && chapter !== "all" ? ranked.filter((result) => result.disorder.chapter === chapter) : ranked;
   const metCount = ranked.filter((result) => result.status === "met").length;
   // 후보 보기에서는 일치 증상이 1개뿐인 약한 후보를 따로 접어 둡니다.
-  const strong = showAll ? visible : visible.filter((result) => !result.weak);
-  const weak = showAll ? [] : visible.filter((result) => result.weak);
+  // 펼쳐 둔 카드는 기준을 답하는 동안 순서가 바뀌어 사라지지 않도록 맨 앞에 고정합니다.
+  const isExpanded = (result: DsmDisorderResult) => expanded[result.disorder.code] ?? false;
+  const pinOpen = (list: DsmDisorderResult[]) => [...list.filter(isExpanded), ...list.filter((result) => !isExpanded(result))];
+  const strong = pinOpen(showAll ? visible : visible.filter((result) => !result.weak));
+  const weak = showAll ? [] : pinOpen(visible.filter((result) => result.weak));
+
+  // 새로 기준을 충족한 진단을 알려 줍니다. 렌더링 중 이전 값과 비교하는 React 권장 방식입니다.
+  const metNow = rankDisorders(form, true).filter((result) => result.status === "met").map((result) => result.disorder.code);
+  const metKey = metNow.join(",");
+  const hasInput = Object.keys(form).some((key) => key.startsWith("dsm") && Boolean(form[key]));
+  const [prevMet, setPrevMet] = useState({ key: metKey, hadInput: hasInput });
+  const [justMet, setJustMet] = useState<string[]>([]);
+  if (prevMet.key !== metKey) {
+    const before = new Set(prevMet.key.split(",").filter(Boolean));
+    const added = metNow.filter((code) => !before.has(code));
+    setPrevMet({ key: metKey, hadInput: hasInput });
+    // 임시 저장 복원처럼 빈 상태에서 한꺼번에 채워진 경우는 알리지 않습니다.
+    setJustMet(prevMet.hadInput ? added : []);
+  } else if (prevMet.hadInput !== hasInput) {
+    setPrevMet({ key: metKey, hadInput: hasInput });
+  }
+  useEffect(() => {
+    if (!justMet.length) return;
+    const timer = window.setTimeout(() => setJustMet([]), JUST_MET_MS);
+    return () => window.clearTimeout(timer);
+  }, [justMet]);
+  const justMetDisorders = DSM_DISORDERS.filter((disorder) => justMet.includes(disorder.code));
 
   const importMse = () => mseSuggested.forEach((key) => setField(symptomKey(key), "present"));
   const clearSymptoms = () => selectedSymptoms.forEach((symptom) => setField(symptomKey(symptom.key), ""));
@@ -135,6 +174,7 @@ export function DsmDiagnosis({
       key={result.disorder.code}
       result={result}
       form={form}
+      justMet={justMet.includes(result.disorder.code)}
       open={expanded[result.disorder.code] ?? false}
       onToggle={() => setExpanded((current) => ({ ...current, [result.disorder.code]: !(current[result.disorder.code] ?? false) }))}
       toggleFormValue={toggleFormValue}
@@ -168,12 +208,30 @@ export function DsmDiagnosis({
           </div>
         </div>
         <div className="dsm-symptom-groups">
-          {DSM_SYMPTOM_GROUPS.map((group) => {
-            const count = group.symptoms.filter((symptom) => form[symptomKey(symptom.key)] === "present").length;
+          {DSM_SYMPTOM_GROUPS.map((group, index) => {
+            const picked = group.symptoms.filter((symptom) => form[symptomKey(symptom.key)] === "present");
+            const count = picked.length;
+            // 넓은 화면은 모두 펼치고, 휴대폰은 첫 영역과 고른 증상이 있는 영역만 펼칩니다.
+            const open = !compact || (openGroups[group.key] ?? (count > 0 || index === 0));
+            const chipsId = `dsm-group-${group.key}`;
             return (
-              <fieldset className="dsm-symptom-group" key={group.key}>
-                <legend>{group.label}{count > 0 && <span>{count}</span>}</legend>
-                <div className="ddx-chips">
+              <fieldset className={`dsm-symptom-group ${open ? "" : "collapsed"}`} key={group.key}>
+                <legend>
+                  <button
+                    type="button"
+                    className="dsm-group-toggle"
+                    aria-expanded={compact ? open : undefined}
+                    aria-controls={compact ? chipsId : undefined}
+                    tabIndex={compact ? undefined : -1}
+                    onClick={() => compact && setOpenGroups((current) => ({ ...current, [group.key]: !open }))}
+                  >
+                    <b>{group.label}</b>
+                    {count > 0 && <span className="dsm-group-count">{count}</span>}
+                    {!open && count > 0 && <small>{picked.map((symptom) => symptom.label).join(", ")}</small>}
+                    <i aria-hidden="true">{open ? "⌃" : "⌄"}</i>
+                  </button>
+                </legend>
+                <div className="ddx-chips" id={chipsId} hidden={!open}>
                   {group.symptoms.map((symptom) => {
                     const selected = form[symptomKey(symptom.key)] === "present";
                     return (
@@ -253,6 +311,13 @@ export function DsmDiagnosis({
           <h3>3. 후보 진단과 기준 점검</h3>
           <p>선택한 증상과 관련된 진단을 기준 충족 → 확인 필요 → 미충족 순으로 보여 줍니다. 진단을 펼쳐 남은 기준을 확인하세요.</p>
         </div>
+        {justMetDisorders.length > 0 && (
+          <div className="dsm-just-met" role="status">
+            <span aria-hidden="true">✓</span>
+            <p><b>{justMetDisorders.map((disorder) => disorder.name).join(", ")}</b> 진단기준을 모두 충족했습니다. 임상 판단으로 확인한 뒤 진단 또는 R/O로 표시하세요.</p>
+            <button type="button" onClick={() => setJustMet([])} aria-label="알림 닫기">×</button>
+          </div>
+        )}
         <div className="ddx-count">
           <p>
             {showAll ? `전체 ${ranked.length}개 진단` : `후보 ${strong.length}개`}
@@ -320,6 +385,7 @@ export function DsmDiagnosis({
 function DisorderCard({
   result,
   form,
+  justMet,
   open,
   onToggle,
   toggleFormValue,
@@ -328,6 +394,7 @@ function DisorderCard({
 }: {
   result: DsmDisorderResult;
   form: Form;
+  justMet: boolean;
   open: boolean;
   onToggle: () => void;
   toggleFormValue: (key: string, value: string) => void;
@@ -343,7 +410,7 @@ function DisorderCard({
   const detailId = `dsm-detail-${disorder.code}`;
 
   return (
-    <article className={`dsm-card ${result.status} ${open ? "open" : ""}`}>
+    <article className={`dsm-card ${result.status} ${open ? "open" : ""} ${justMet ? "just-met" : ""}`}>
       <header>
         <div>
           <em>{chapterTitle}</em>
@@ -359,9 +426,11 @@ function DisorderCard({
         <span className="notmet" style={{ flexGrow: core.notMet }} />
       </div>
       <p className="dsm-progress-text">
-        핵심 기준 {core.total}개 중 충족 {core.met} · 확인 필요 {core.unknown} · 미충족 {core.notMet}
-        {shared.total > 0 && <> · 공통 기준 {shared.met}/{shared.total}</>}
-        {result.matchedSymptoms.length > 0 && <> · 일치 증상 {result.matchedSymptoms.length}개</>}
+        핵심 기준 {core.met}/{core.total} 충족
+        {core.unknown > 0 && <> · 확인 필요 {core.unknown}</>}
+        {core.notMet > 0 && <> · 미충족 {core.notMet}</>}
+        {shared.total > 0 && <> · 공통 {shared.met}/{shared.total}</>}
+        {result.matchedSymptoms.length > 0 && <> · 일치 증상 {result.matchedSymptoms.length}</>}
       </p>
       {!open && (pending.length > 0 || failed.length > 0) && (
         <p className="dsm-missing">
