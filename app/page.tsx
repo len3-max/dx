@@ -1388,6 +1388,8 @@ const topLevelOf = (id: string) => (SCALE_IDS.includes(id) ? "scales" : id);
 export default function Home() {
   const assetBasePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
   const [form, setForm] = useState<FormState>({});
+  // 사이드 메뉴의 평가척도 하위 목록은 접어 두고, 평가척도를 누르면 펼칩니다.
+  const [scalesNavOpen, setScalesNavOpen] = useState(false);
   const [scores, setScores] = useState<ScoreMap>(() => emptyScores(PANSS_ITEMS));
   const [bprsScores, setBprsScores] = useState<ScoreMap>(() => emptyScores(BPRS_ITEMS));
   const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
@@ -2072,13 +2074,25 @@ export default function Home() {
                   type="button"
                   className={`${activeSection === id ? "active" : ""} ${topLevelOf(activeSection) === id && activeSection !== id ? "parent-active" : ""}`}
                   aria-current={activeSection === id ? "location" : undefined}
-                  onClick={() => jumpTo(id)}
+                  aria-expanded={id === "scales" ? scalesNavOpen : undefined}
+                  aria-controls={id === "scales" ? "side-nav-scales" : undefined}
+                  onClick={() => {
+                    if (id === "scales") {
+                      // 펼칠 때만 평가척도로 이동하고, 접을 때는 현재 위치를 유지합니다.
+                      const opening = !scalesNavOpen;
+                      setScalesNavOpen(opening);
+                      if (opening) jumpTo(id);
+                      return;
+                    }
+                    jumpTo(id);
+                  }}
                 >
                   <span>{String(index + 1).padStart(2, "0")}</span>{label}
                   <NavBadge status={sectionStatus[id]} />
+                  {id === "scales" && <i className={`side-nav-chevron ${scalesNavOpen ? "open" : ""}`} aria-hidden="true" />}
                 </button>
-                {id === "scales" && (
-                  <div className="side-nav-sub">
+                {id === "scales" && scalesNavOpen && (
+                  <div className="side-nav-sub" id="side-nav-scales">
                     {SCALE_SUBSECTIONS.map(([subId, subLabel]) => (
                       <button
                         type="button"

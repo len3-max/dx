@@ -1347,3 +1347,11 @@ footer span { color: #d6e7f8; }
 .patient-card.empty { padding: 12px 14px; border: 1.5px dashed rgba(255,255,255,.45); background: rgba(255,255,255,.12); color: white; }
 .patient-card.empty span { color: #e4eefb; font-size: 13.5px; }
 .patient-card.empty:hover, .patient-card.empty:focus-visible { background: rgba(255,255,255,.2); }
+
+/* 사이드 메뉴 평가척도: 접기·펼치기 표시 */
+.side-nav-chevron { width: 7px; height: 7px; margin-left: auto; flex: 0 0 auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .8; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.side-nav-chevron.open { transform: translateY(2px) rotate(-135deg); }
+.side-nav nav button .nav-badge + .side-nav-chevron { margin-left: 8px; }
+.side-nav-sub { animation: side-nav-sub-in .18s ease-out; }
+@keyframes side-nav-sub-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .side-nav-sub, .side-nav-chevron { animation: none; transition: none; } }
