@@ -2482,7 +2482,10 @@ export default function Home() {
                           <div><dt>감별<i lang="en">Differential</i></dt><dd>{note.distinguish}</dd></div>
                           <div><dt>면담<i lang="en">Interview</i></dt><dd>{note.probe}</dd></div>
                           <div><dt>임상<i lang="en">Clinical context</i></dt><dd>{note.seenIn}</dd></div>
-                          <p className="mse-source">참고: {note.source} · 『마음의 증상과 징후』 내용을 교육용으로 요약</p>
+                          <p className="mse-source">
+                            참고: {note.source}
+                            {note.source.startsWith("Sims") ? " · 『마음의 증상과 징후』 내용을 교육용으로 요약" : " · 교육용 요약"}
+                          </p>
                         </dl>
                       )}
                     </div>
