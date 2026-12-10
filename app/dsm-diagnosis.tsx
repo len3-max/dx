@@ -15,6 +15,7 @@ import {
   DURATION_KEY,
   STATUS_LABEL,
   criterionKey,
+  criterionName,
   factKey,
   itemKey,
   markKey,
@@ -102,6 +103,7 @@ export function DsmDiagnosis({
   onJump: (id: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [showWeak, setShowWeak] = useState(false);
   const [chapter, setChapter] = useState<DsmChapter | "all">("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -115,6 +117,9 @@ export function DsmDiagnosis({
   const ranked = rankDisorders(form, showAll);
   const visible = showAll && chapter !== "all" ? ranked.filter((result) => result.disorder.chapter === chapter) : ranked;
   const metCount = ranked.filter((result) => result.status === "met").length;
+  // 후보 보기에서는 일치 증상이 1개뿐인 약한 후보를 따로 접어 둡니다.
+  const strong = showAll ? visible : visible.filter((result) => !result.weak);
+  const weak = showAll ? [] : visible.filter((result) => result.weak);
 
   const importMse = () => mseSuggested.forEach((key) => setField(symptomKey(key), "present"));
   const clearSymptoms = () => selectedSymptoms.forEach((symptom) => setField(symptomKey(symptom.key), ""));
@@ -124,6 +129,19 @@ export function DsmDiagnosis({
     if (current.includes(result.disorder.name)) return;
     setField("impression", current ? `${current}\n${line}` : line);
   };
+
+  const renderCard = (result: DsmDisorderResult) => (
+    <DisorderCard
+      key={result.disorder.code}
+      result={result}
+      form={form}
+      open={expanded[result.disorder.code] ?? false}
+      onToggle={() => setExpanded((current) => ({ ...current, [result.disorder.code]: !(current[result.disorder.code] ?? false) }))}
+      toggleFormValue={toggleFormValue}
+      onAddImpression={() => addToImpression(result)}
+      onJump={onJump}
+    />
+  );
 
   return (
     <>
@@ -237,7 +255,7 @@ export function DsmDiagnosis({
         </div>
         <div className="ddx-count">
           <p>
-            {showAll ? `전체 ${ranked.length}개 진단` : `후보 ${ranked.length}개`}
+            {showAll ? `전체 ${ranked.length}개 진단` : `후보 ${strong.length}개`}
             {metCount > 0 && <> · <b className="dsm-met-count">기준 충족 {metCount}개</b></>}
           </p>
           <button type="button" onClick={() => setShowAll((current) => !current)}>
@@ -263,20 +281,23 @@ export function DsmDiagnosis({
         {visible.length === 0 ? (
           <p className="dsm-empty">위에서 주호소 증상을 선택하면 관련된 진단이 여기에 나타납니다. 증상과 관계없이 살펴보려면 &lsquo;전체 진단 보기&rsquo;를 누르세요.</p>
         ) : (
-          <div className="dsm-list">
-            {visible.map((result) => (
-              <DisorderCard
-                key={result.disorder.code}
-                result={result}
-                form={form}
-                open={expanded[result.disorder.code] ?? false}
-                onToggle={() => setExpanded((current) => ({ ...current, [result.disorder.code]: !(current[result.disorder.code] ?? false) }))}
-                toggleFormValue={toggleFormValue}
-                onAddImpression={() => addToImpression(result)}
-                onJump={onJump}
-              />
-            ))}
-          </div>
+          <>
+            {strong.length > 0 ? (
+              <div className="dsm-list">{strong.map(renderCard)}</div>
+            ) : (
+              <p className="dsm-empty">증상이 2개 이상 겹치는 후보가 아직 없습니다. 증상을 더 선택하거나 아래의 관련성 낮은 후보를 확인하세요.</p>
+            )}
+            {weak.length > 0 && (
+              <div className="dsm-weak">
+                <button type="button" className="dsm-weak-toggle" aria-expanded={showWeak} onClick={() => setShowWeak((current) => !current)}>
+                  <span>관련성 낮은 후보 {weak.length}개</span>
+                  <small>{weak.map((result) => result.disorder.name).join(", ")}</small>
+                  <span aria-hidden="true">{showWeak ? "⌃" : "⌄"}</span>
+                </button>
+                {showWeak && <div className="dsm-list">{weak.map(renderCard)}</div>}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -317,7 +338,7 @@ function DisorderCard({
   const mark = form[markKey(disorder.code)];
   const pending = result.criteria.filter((criterion) => criterion.status === "unknown");
   const failed = result.criteria.filter((criterion) => criterion.status === "notmet");
-  const total = result.criteria.length;
+  const { core, shared } = result;
   const chapterTitle = DSM_CHAPTERS.find((item) => item.key === disorder.chapter)?.title;
   const detailId = `dsm-detail-${disorder.code}`;
 
@@ -332,19 +353,20 @@ function DisorderCard({
         <strong className={`dsm-status ${result.status}`}>{STATUS_ICON[result.status]} {STATUS_LABEL[result.status]}</strong>
       </header>
 
-      <div className="dsm-progress" aria-label={`기준 ${total}개 중 충족 ${result.met}, 확인 필요 ${result.unknown}, 미충족 ${result.notMet}`}>
-        <span className="met" style={{ flexGrow: result.met }} />
-        <span className="unknown" style={{ flexGrow: result.unknown }} />
-        <span className="notmet" style={{ flexGrow: result.notMet }} />
+      <div className="dsm-progress" aria-label={`핵심 기준 ${core.total}개 중 충족 ${core.met}, 확인 필요 ${core.unknown}, 미충족 ${core.notMet}`}>
+        <span className="met" style={{ flexGrow: core.met }} />
+        <span className="unknown" style={{ flexGrow: core.unknown }} />
+        <span className="notmet" style={{ flexGrow: core.notMet }} />
       </div>
       <p className="dsm-progress-text">
-        기준 {total}개 중 충족 {result.met} · 확인 필요 {result.unknown} · 미충족 {result.notMet}
+        핵심 기준 {core.total}개 중 충족 {core.met} · 확인 필요 {core.unknown} · 미충족 {core.notMet}
+        {shared.total > 0 && <> · 공통 기준 {shared.met}/{shared.total}</>}
         {result.matchedSymptoms.length > 0 && <> · 일치 증상 {result.matchedSymptoms.length}개</>}
       </p>
       {!open && (pending.length > 0 || failed.length > 0) && (
         <p className="dsm-missing">
-          {failed.length > 0 && <><b>미충족</b> {failed.map((criterion) => criterion.criterion.id).join(", ")} </>}
-          {pending.length > 0 && <><b>확인 필요</b> {pending.map((criterion) => criterion.criterion.id).join(", ")}</>}
+          {failed.length > 0 && <span className="notmet"><b>미충족</b> {failed.map((criterion) => criterionName(criterion.criterion)).join(", ")}</span>}
+          {pending.length > 0 && <span><b>확인 필요</b> {pending.map((criterion) => criterionName(criterion.criterion)).join(", ")}</span>}
         </p>
       )}
 

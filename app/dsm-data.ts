@@ -158,10 +158,18 @@ export type DsmItem = {
   fact?: DsmFactKey;
 };
 
-export type DsmCountCriterion = {
-  kind: "count";
+/** 모든 기준 공통 속성 */
+type DsmCriterionBase = {
   id: string;
   label: string;
+  /** 접힌 카드에서 남은 기준을 보여 줄 짧은 이름 */
+  short?: string;
+  /** 기능 손상·원인 배제처럼 여러 진단에 공통인 기준. 진행 막대 계산에서 뺍니다. */
+  shared?: boolean;
+};
+
+export type DsmCountCriterion = DsmCriterionBase & {
+  kind: "count";
   items: DsmItem[];
   min: number;
   /** 이 항목 중 적어도 하나는 있어야 합니다 (예: 우울 기분 또는 흥미 저하). */
@@ -170,18 +178,14 @@ export type DsmCountCriterion = {
   minFn?: (hasSymptom: (key: DsmSymptomKey) => boolean) => { min: number; reason: string } | undefined;
 };
 
-export type DsmCheckCriterion = {
+export type DsmCheckCriterion = DsmCriterionBase & {
   kind: "check";
-  id: string;
-  label: string;
   symptoms?: DsmSymptomKey[];
   fact?: DsmFactKey;
 };
 
-export type DsmDurationCriterion = {
+export type DsmDurationCriterion = DsmCriterionBase & {
   kind: "duration";
-  id: string;
-  label: string;
   minDays: number;
   maxDays?: number;
 };
@@ -215,8 +219,8 @@ export type DsmDisorder = {
   scales?: Array<{ id: string; label: string }>;
 };
 
-const ORGANIC: DsmCheckCriterion = { kind: "check", id: "organic", label: "물질·약물·다른 의학적 상태로 설명되지 않음", fact: "noOrganic" };
-const IMPAIRMENT: DsmCheckCriterion = { kind: "check", id: "impairment", label: "임상적으로 의미 있는 고통 또는 기능 손상", fact: "impairment" };
+const ORGANIC: DsmCheckCriterion = { kind: "check", id: "organic", label: "물질·약물·다른 의학적 상태로 설명되지 않음", short: "원인 배제", shared: true, fact: "noOrganic" };
+const IMPAIRMENT: DsmCheckCriterion = { kind: "check", id: "impairment", label: "임상적으로 의미 있는 고통 또는 기능 손상", short: "기능 손상", shared: true, fact: "impairment" };
 
 const PSYCHOSIS_ITEMS: DsmItem[] = [
   { id: "1", label: "망상", symptoms: ["delusions"] },
@@ -893,3 +897,37 @@ export const DSM_DISORDERS: DsmDisorder[] = [
     note: "1–3개월이면 삽화성, 3개월 이상이면 지속성, 1년에 2회 이상 삽화가 있으면 재발성으로 명시합니다.",
   },
 ];
+
+/** 기준의 짧은 이름. 공통 기준(원인 배제·기능 손상)은 기준 정의에 들어 있습니다. */
+const SHORT_NAMES: Record<string, Record<string, string>> = {
+  schizophrenia: { A: "정신병 증상", B: "기능 저하", C: "6개월 지속", D: "기분장애 배제" },
+  schizophreniform: { A: "정신병 증상", B: "1–6개월", C: "기분장애 배제" },
+  brief: { A: "정신병 증상", B: "1일–1개월", C: "다른 장애 배제" },
+  schizoaffective: { A: "기분 삽화 동반", B: "기분 삽화 없는 2주", C: "기분 삽화 대부분" },
+  delusional: { A: "망상", A2: "1개월 지속", B: "조현병 A 미충족", C: "기능 유지", D: "기분 삽화 짧음", E: "원인 배제" },
+  substancePsychotic: { A: "망상·환각", B: "물질 관련 발생", C: "독립 장애 배제", D: "섬망 배제" },
+  bipolar1: { A: "고양·과민 기분", A2: "에너지 증가", A3: "1주 지속", B: "조증 증상", C: "현저한 손상", E: "정신병적 장애 배제" },
+  bipolar2: { "H-A": "고양·과민 기분", "H-A2": "에너지 증가", "H-A3": "4일 지속", "H-B": "경조증 증상", "H-CD": "관찰 가능한 변화", "H-E": "심하지 않음", MDE: "우울 삽화", B: "조증 없음", C: "정신병적 장애 배제" },
+  mdd: { A: "우울 증상 5개", "A-dur": "2주 지속", D: "정신병적 장애 배제", E: "조증 과거력 없음" },
+  pdd: { A: "만성 우울 기분", "A-dur": "2년 지속", B: "동반 증상", C: "2개월 넘는 공백 없음", E: "조증 과거력 없음", F: "정신병적 장애 배제" },
+  panic: { A: "반복 공황발작", "A-sx": "발작 증상 4개", B: "1개월 걱정·회피", D: "다른 장애 배제" },
+  agoraphobia: { A: "공포 상황 2개", B: "탈출 곤란 걱정", CDE: "회피·과도함", F: "6개월 지속", HI: "다른 장애 배제" },
+  gad: { A: "과도한 걱정", "A-dur": "6개월 지속", B: "통제 곤란", C: "동반 증상 3개", F: "다른 장애 배제" },
+  social: { A: "사회적 상황 공포", B: "부정적 평가 두려움", CDE: "회피·과도함", F: "6개월 지속", IJ: "다른 장애 배제" },
+  ocd: { A: "강박사고·행동", B: "시간 소모·고통", D: "다른 장애 배제" },
+  ptsd: { A: "외상 노출", B: "침습", C: "회피", D: "부정적 인지·기분", E: "과각성", F: "1개월 초과" },
+  asd: { A: "외상 노출", B: "증상 9개", C: "3일–1개월" },
+  adjustment: { A: "3개월 내 스트레스", B: "과도한 고통·손상", C: "다른 장애 아님", D: "사별 반응 아님", E: "6개월 내 소실" },
+  aud: { A: "음주 문제 2개" },
+  alcoholIntox: { A: "최근 음주", B: "행동·심리 변화", C: "중독 징후", D: "다른 원인 배제" },
+  alcoholWithdrawal: { A: "음주 중단", B: "금단 증상 2개", D: "다른 원인 배제" },
+  delirium: { A: "주의력 장해", B: "급성·변동", C: "추가 인지 장해", D: "NCD·혼수 배제", E: "원인 근거" },
+  majorNcd: { A1: "인지 저하 우려", A2: "검사상 손상", B: "독립성 저하", C: "섬망 배제", D: "다른 장애 배제" },
+  insomnia: { A: "수면 불만", C: "주 3일 이상", D: "3개월 지속", E: "수면 기회 충분", F: "수면장애 배제", G: "물질 배제", H: "동반 질환 배제" },
+};
+
+for (const disorder of DSM_DISORDERS) {
+  const names = SHORT_NAMES[disorder.code] ?? {};
+  disorder.criteria = disorder.criteria.map((criterion) =>
+    names[criterion.id] ? { ...criterion, short: names[criterion.id] } : criterion);
+}

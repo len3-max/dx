@@ -40,6 +40,12 @@ export type DsmDisorderResult = {
   matchedSymptoms: DsmSymptomKey[];
   /** 임상가가 직접 답한 항목이 있는지 */
   touched: boolean;
+  /** 공통 기준(원인 배제·기능 손상)을 뺀 그 진단 고유 기준의 집계 */
+  core: { total: number; met: number; unknown: number; notMet: number };
+  /** 공통 기준의 집계 */
+  shared: { total: number; met: number };
+  /** 일치 증상이 1개 이하이고 직접 다루지도 않은 약한 후보 */
+  weak: boolean;
 };
 
 type Form = Record<string, string | undefined>;
@@ -130,6 +136,10 @@ export const evaluateDisorder = (form: Form, disorder: DsmDisorder): DsmDisorder
   const unknown = criteria.length - met - notMet;
   const status: DsmStatus = notMet > 0 ? "notmet" : unknown > 0 ? "unknown" : "met";
   const prefix = `dsm_${disorder.code}_`;
+  const coreResults = criteria.filter((result) => !result.criterion.shared);
+  const sharedResults = criteria.filter((result) => result.criterion.shared);
+  const matchedSymptoms = (LINKED_SYMPTOMS.get(disorder.code) ?? []).filter((key) => hasSymptom(form, key));
+  const touched = Object.keys(form).some((key) => key.startsWith(prefix) && Boolean(form[key])) || Boolean(form[markKey(disorder.code)]);
   return {
     disorder,
     status,
@@ -137,8 +147,16 @@ export const evaluateDisorder = (form: Form, disorder: DsmDisorder): DsmDisorder
     met,
     notMet,
     unknown,
-    matchedSymptoms: (LINKED_SYMPTOMS.get(disorder.code) ?? []).filter((key) => hasSymptom(form, key)),
-    touched: Object.keys(form).some((key) => key.startsWith(prefix) && Boolean(form[key])) || Boolean(form[markKey(disorder.code)]),
+    matchedSymptoms,
+    touched,
+    core: {
+      total: coreResults.length,
+      met: coreResults.filter((result) => result.status === "met").length,
+      unknown: coreResults.filter((result) => result.status === "unknown").length,
+      notMet: coreResults.filter((result) => result.status === "notmet").length,
+    },
+    shared: { total: sharedResults.length, met: sharedResults.filter((result) => result.status === "met").length },
+    weak: status !== "met" && !touched && matchedSymptoms.length <= 1,
   };
 };
 
@@ -150,10 +168,15 @@ export const rankDisorders = (form: Form, includeAll = false): DsmDisorderResult
     .map((disorder) => evaluateDisorder(form, disorder))
     .filter((result) => includeAll || result.matchedSymptoms.length > 0 || result.touched)
     .sort((a, b) =>
-      STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+      Number(a.weak) - Number(b.weak)
+      || STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
       || b.matchedSymptoms.length - a.matchedSymptoms.length
-      || b.met / b.criteria.length - a.met / a.criteria.length
+      || b.core.met / Math.max(b.core.total, 1) - a.core.met / Math.max(a.core.total, 1)
       || a.notMet - b.notMet);
+
+/** 접힌 카드와 요약에 쓰는 기준 이름: 짧은 이름이 있으면 함께 보여 줍니다. */
+export const criterionName = (criterion: DsmCriterion) =>
+  criterion.short ? `${criterion.id} ${criterion.short}` : criterion.id;
 
 export const STATUS_LABEL: Record<DsmStatus, string> = { met: "기준 충족", unknown: "확인 필요", notmet: "미충족" };
 
@@ -176,7 +199,7 @@ export const dsmSummaryLines = (form: Form): string[] => {
     .map((result) => `${name(result)} - ${result.criteria.map(criterionText).join(", ")}`);
   // 확인 필요 진단은 직접 다뤘거나 일치 증상이 2개 이상인 것만 기록해 잡음을 줄입니다.
   const pending = results.filter((result) => result.status === "unknown" && (result.touched || result.matchedSymptoms.length >= 2))
-    .map((result) => `${name(result)} - 미확인: ${result.criteria.filter((c) => c.status === "unknown").map((c) => c.criterion.id).join(", ")}`);
+    .map((result) => `${name(result)} - 미확인: ${result.criteria.filter((c) => c.status === "unknown").map((c) => criterionName(c.criterion)).join(", ")}`);
   const note = form[DSM_NOTE_KEY]?.trim();
   return [
     symptoms.length ? `- 주호소 증상: ${symptoms.join(", ")}` : undefined,

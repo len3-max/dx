@@ -1234,3 +1234,32 @@ footer span { color: #d6e7f8; }
 @media (min-width: 1181px) {
   .form-subsection { scroll-margin-top: 86px; }
 }
+
+/* DSM 진단: 남은 기준 이름, 관련성 낮은 후보, 모바일 폭, 터치 영역 */
+.dsm-missing { display: grid; gap: 2px; }
+.dsm-missing .notmet b { color: #66737f; }
+.dsm-weak { margin-top: 12px; }
+.dsm-weak-toggle { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px dashed #c8d6e3; border-radius: 10px; background: #f8fafc; color: #3d5266; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; text-align: left; font-size: 14px; font-weight: 800; }
+.dsm-weak-toggle:hover { border-color: #1956a2; color: #1956a2; }
+.dsm-weak-toggle small { grid-column: 1; color: #687a71; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.dsm-weak-toggle > span:last-child { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 16px; }
+.dsm-weak .dsm-list { margin-top: 10px; }
+@media (max-width: 560px) {
+  #dsm .ddx-block { padding: 14px 10px; }
+  .dsm-card { padding: 12px 10px; }
+  .dsm-criterion { padding: 10px 8px; }
+  .dsm-criterion-head { gap: 8px; }
+  .dsm-criterion-text p { font-size: 14px; line-height: 1.5; }
+  .dsm-items { margin-top: 6px; padding-left: 0; }
+  .dsm-items li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; }
+  .dsm-item-mark { display: none; }
+  .dsm-items li.met .dsm-item-text { color: #22364a; font-weight: 700; }
+  .dsm-item-text { font-size: 14px; }
+}
+@media (pointer: coarse), (max-width: 1024px) {
+  #dsm .ddx-count button, #dsm .ddx-more, #dsm .dsm-weak-toggle { min-height: 44px; }
+  #dsm .dsm-answer button { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 560px) {
+  #dsm > .section-body { padding-left: 12px; padding-right: 12px; }
+}
