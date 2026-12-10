@@ -37,6 +37,10 @@ const MSE_TO_SYMPTOMS: Record<string, DsmSymptomKey[]> = {
   "Psychomotor retardation": ["psychomotorRetardation"],
   "Hyperactivity": ["increasedEnergy"],
   "Catatonic feature": ["disorganizedBehavior"],
+  "Negativism": ["disorganizedBehavior"],
+  "Waxy flexibility / Catalepsy": ["disorganizedBehavior"],
+  "Echopraxia": ["disorganizedBehavior"],
+  "Echolalia": ["disorganizedBehavior"],
   "Pressured speech": ["pressuredSpeech"],
   "Neologism": ["disorganizedSpeech"],
   "Depressed": ["depressedMood"],
@@ -63,6 +67,7 @@ const MSE_TO_SYMPTOMS: Record<string, DsmSymptomKey[]> = {
   "Somatic / Nihilistic delusion": ["delusions"],
   "Erotomanic delusion": ["delusions"],
   "Thought broadcasting / insertion / withdrawal": ["delusions"],
+  "Delusional perception": ["delusions"],
   "Obsession": ["obsessions"],
   "Suicidal ideation / plan": ["suicidalThoughts"],
   "Auditory hallucination": ["hallucinations"],
@@ -77,6 +82,7 @@ const MSE_TO_SYMPTOMS: Record<string, DsmSymptomKey[]> = {
   "Disoriented": ["disorientation"],
   "Impaired concentration": ["poorConcentration"],
   "Impaired memory": ["memoryImpairment"],
+  "Confabulation": ["memoryImpairment"],
 };
 
 const SOURCE_LABEL: Record<DsmSource, string> = {

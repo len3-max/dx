@@ -12,7 +12,7 @@ import {
   type DdxSymptom,
 } from "./differential-data";
 import { DsmDiagnosis } from "./dsm-diagnosis";
-import { MSE_COMPARES, MSE_NOTES } from "./mse-learning";
+import { MSE_COMPARES, MSE_CONCEPTS, MSE_NOTES } from "./mse-learning";
 import { dsmSummaryLines, markKey, rankDisorders } from "./dsm-engine";
 import { DSM_DISORDERS, DSM_SYMPTOMS } from "./dsm-data";
 
@@ -1020,6 +1020,9 @@ const MSE_SECTIONS: MseSection[] = [
       { label: "Stereotypy", definition: "목적 없는 동일 행동을 반복함", example: "몸을 앞뒤로 흔드는 같은 동작을 목적 없이 반복함" },
       { label: "Tremor / Involuntary movement", definition: "떨림이나 불수의 운동이 관찰됨", example: "양손 미세 떨림, 입 주위 불수의 운동(지연성 운동이상 의심)" },
       { label: "Catatonic feature", definition: "강직·함구·기이한 자세 등 긴장성 소견", example: "들어 올린 팔을 수 분간 그대로 유지하고, 말을 걸어도 반응하지 않음" },
+      { label: "Negativism", definition: "지시나 외부 자극에 이유 없이 저항하거나 반대로 행동함. 긴장증 징후", example: "팔을 들어 보라고 하면 오히려 몸에 붙이고, 손을 내밀면 뒤로 뺌" },
+      { label: "Waxy flexibility / Catalepsy", definition: "검사자가 만든 자세를 그대로 오래 유지함. 긴장증 징후", example: "들어 올려 놓은 팔을 1분 넘게 그 자세로 유지함" },
+      { label: "Echopraxia", definition: "검사자의 동작을 자동적으로 따라 함. 긴장증 징후", example: "면담자가 머리를 긁으면 환자도 곧바로 같은 동작을 함" },
     ],
   },
   {
@@ -1051,6 +1054,7 @@ const MSE_SECTIONS: MseSection[] = [
       { label: "Dysarthria", definition: "발음이 불분명하거나 어눌함. 신경학적·약물 원인을 고려함", example: "혀가 꼬인 듯 발음이 뭉개짐 (음주·약물 중독, 뇌졸중 감별)" },
       { label: "Aphasia / Word-finding difficulty", definition: "말을 이해하거나 단어를 찾아 표현하는 데 장애가 있음", example: "물건 이름을 대지 못하고 “그거, 그 쓰는 거”라고 돌려 말함" },
       { label: "Neologism", definition: "환자만 의미를 아는 새로운 단어를 만들어 씀", example: "“머리에 ‘뇌전파칩’이 들어와요”처럼 없는 단어를 반복해서 씀" },
+      { label: "Echolalia", definition: "상대가 한 말이나 단어를 의미와 상관없이 그대로 따라 말함", example: "“이름이 뭐예요?”라고 물으면 “이름이 뭐예요”라고 되풀이함" },
     ],
   },
   {
@@ -1122,6 +1126,8 @@ const MSE_SECTIONS: MseSection[] = [
       { label: "Somatic / Nihilistic delusion", definition: "신체 이상이 있거나 자신·세계가 존재하지 않는다는 확신", example: "“내장이 다 썩어 없어졌어요”, “저는 이미 죽었어요”" },
       { label: "Erotomanic delusion", definition: "유명인 등 다른 사람이 자신을 사랑한다는 확신", example: "“그 가수가 방송에서 저에게 신호를 보내요”" },
       { label: "Thought broadcasting / insertion / withdrawal", definition: "생각이 남에게 전해지거나, 외부에서 주입·탈취된다고 느낌", example: "“제 생각이 방송으로 다 퍼져요”, “누가 제 생각을 빼가요”" },
+      { label: "Delusional perception", definition: "정상적으로 지각한 대상에 갑자기 이해할 수 없는 특별한 의미를 부여해 망상이 생김", example: "“신호등이 빨간색으로 바뀌는 걸 보고 제가 선택받은 사람이라는 걸 알았어요”" },
+      { label: "Delusional mood", definition: "주변이 미묘하게 변했고 무언가 불길하고 의미심장한 일이 일어난다고 느끼지만 무엇인지 말하지 못함", example: "“요즘 모든 게 이상해요, 뭔가 일어나고 있는데 그게 뭔지 모르겠어요”" },
       { label: "Idea of reference", definition: "무관한 사건이 자신과 관련 있다고 느낌", example: "“TV 뉴스가 제 이야기를 하고 있어요”" },
       { label: "Ideas of influence", definition: "외부 힘이 자신의 생각·행동에 영향을 준다고 느낌", example: "“누군가 제 생각을 조종해서 몸을 움직이게 해요”" },
       { label: "Obsession", definition: "원치 않는 생각이 반복해서 떠올라 불안을 일으킴. 본인도 불합리하다고 느낌", example: "“손에 균이 묻었을 것 같은 생각이 계속 떠올라 하루 50번 씻어요”" },
@@ -1142,6 +1148,7 @@ const MSE_SECTIONS: MseSection[] = [
       { label: "Command hallucination", definition: "특정 행동을 지시하는 환청을 경험함", example: "“죽으라고 시키는 목소리가 들려요”" },
       { label: "Tactile hallucination", definition: "실제 자극 없이 피부에 무언가 닿거나 기어다니는 느낌", example: "“피부 밑에 벌레가 기어다녀요” (알코올 금단·자극제 중독 시 흔함)" },
       { label: "Olfactory / Gustatory hallucination", definition: "실제로 없는 냄새나 맛을 느낌", example: "“어디서 고무 타는 냄새가 나요” (측두엽 뇌전증 등 기질적 원인 감별)" },
+      { label: "Pseudohallucination", definition: "생생한 지각 경험이지만 바깥 공간이 아니라 마음속 공간에서 일어나는 것으로 경험됨", example: "“귀로 들리는 건 아닌데 머릿속에서 엄마 목소리가 또렷하게 들려요”" },
       { label: "Responding to internal stimuli", definition: "환각을 보고하지 않아도 환각에 반응하는 듯한 행동이 관찰됨", example: "허공을 보며 혼잣말을 하거나 갑자기 고개를 돌려 대답함" },
       { label: "Illusion", definition: "실제 자극을 다른 것으로 잘못 지각함", example: "벽의 얼룩을 사람 얼굴로 봄" },
       { label: "Depersonalization", definition: "자신이 낯설거나 자신과 분리된 듯 느낌", example: "“제 몸이 제 것이 아닌 것 같아요”" },
@@ -1162,6 +1169,7 @@ const MSE_SECTIONS: MseSection[] = [
       { label: "Impaired concentration", definition: "주의를 유지하거나 계산하기 어려움", example: "100-7 연속 빼기를 두 번째부터 틀리거나 요일 거꾸로 말하기를 못 함" },
       { label: "Memory intact", definition: "원격·최근·즉각 기억이 보존됨", example: "단어 3개를 5분 뒤 모두 회상함" },
       { label: "Impaired memory", definition: "원격·최근·즉각 기억 중 저하가 확인됨", example: "단어 3개 중 1개만 회상하거나 오늘 아침 일을 기억하지 못함" },
+      { label: "Confabulation", definition: "기억의 빈자리를 거짓 기억으로 채우며, 본인은 거짓말이라는 자각이 없음", example: "입원 중인데 “어제 친구들과 낚시를 다녀왔어요”라고 구체적으로 이야기함" },
       { label: "Abstraction intact", definition: "속담 풀이나 공통점 질문에 추상적으로 답함", example: "사과와 배의 공통점을 “과일”이라고 답함" },
       { label: "Concrete thinking", definition: "추상적 의미를 파악하지 못하고 문자 그대로 해석함", example: "“돌다리도 두드려 보고 건너라”를 “다리가 무너질까 봐요”라고 풀이함" },
       { label: "Fund of knowledge appropriate", definition: "교육 수준에 맞는 일반 상식을 갖추고 있음", example: "현 대통령이나 최근 주요 뉴스를 교육 수준에 맞게 답함" },
@@ -2328,7 +2336,7 @@ export default function Home() {
             <div className={`mse-learning-bar ${mseLearning ? "on" : ""}`}>
               <div>
                 <b>학습 모드</b>
-                <span>소견별 정의·감별·면담 질문과 헷갈리는 소견 비교 카드를 보여 줍니다. 사고 형태·사고 내용·지각·정동부터 제공합니다.</span>
+                <span>영역별 핵심 개념, 소견별 정의·감별·면담 질문, 헷갈리는 소견 비교 카드를 보여 줍니다.</span>
               </div>
               <button type="button" role="switch" aria-checked={mseLearning} onClick={() => setMseLearning((on) => !on)}>
                 <i aria-hidden="true" />{mseLearning ? "켜짐" : "꺼짐"}
@@ -2364,6 +2372,19 @@ export default function Home() {
                 </div>
                 <p>{activeMse.definition}</p>
               </div>
+              {mseLearning && MSE_CONCEPTS[activeMse.key] && (
+                <aside className="mse-concept" aria-label={`${MSE_CONCEPTS[activeMse.key].title} 개념`}>
+                  <h4>
+                    <span>개념</span>
+                    {MSE_CONCEPTS[activeMse.key].title}
+                    <i lang="en">{MSE_CONCEPTS[activeMse.key].titleEn}</i>
+                  </h4>
+                  <ul>
+                    {MSE_CONCEPTS[activeMse.key].points.map((point) => <li key={point}>{point}</li>)}
+                  </ul>
+                  <p className="mse-source">참고: {MSE_CONCEPTS[activeMse.key].source} · 『마음의 증상과 징후』 내용을 교육용으로 요약</p>
+                </aside>
+              )}
               {mseLearning && MSE_COMPARES.filter((compare) => compare.section === activeMse.key).map((compare) => (
                 <details className="mse-compare" key={compare.key}>
                   <summary>
