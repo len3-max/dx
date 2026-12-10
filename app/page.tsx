@@ -12,6 +12,7 @@ import {
   type DdxSymptom,
 } from "./differential-data";
 import { DsmDiagnosis } from "./dsm-diagnosis";
+import { ThemeToggle } from "./theme-toggle";
 import { MSE_COMPARES, MSE_CONCEPTS, MSE_NOTES } from "./mse-learning";
 import { SCALE_MSE_LINKS } from "./scale-mse";
 import { dsmSummaryLines, markKey, rankDisorders } from "./dsm-engine";
@@ -2032,6 +2033,7 @@ export default function Home() {
           <div className="privacy" title="입력 내용은 서버로 전송되지 않으며, 이 브라우저 탭에만 임시 보관되고 탭을 닫으면 삭제됩니다.">
             <span /> {hasContent ? "이 탭에만 임시 저장 중 · 서버 전송 없음" : "입력 내용은 서버에 저장되지 않습니다"}
           </div>
+          <ThemeToggle />
           <button type="button" className="reset-button compact" onClick={resetAssessment}>내용 초기화</button>
         </div>
       </header>
