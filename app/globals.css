@@ -1110,3 +1110,89 @@ footer span { color: #d6e7f8; }
   #ddx button { min-height: 44px; }
   .ddx-flags .mse-finding button { min-height: 44px; }
 }
+
+/* DSM-5-TR 진단 보조 */
+.dsm-heading-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dsm-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.dsm-heading-actions button, .dsm-links button { min-height: 36px; padding: 0 12px; border: 1px solid #1956a2; border-radius: 8px; background: #1956a2; color: white; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.dsm-heading-actions button.quiet, .dsm-links button.quiet { border-color: #c8dbe9; background: white; color: #1956a2; }
+.dsm-heading-actions button:hover, .dsm-links button:hover { filter: brightness(1.08); }
+.dsm-symptom-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.dsm-symptom-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.dsm-symptom-group legend { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 0; color: #344b4b; font-size: 13px; font-weight: 800; }
+.dsm-symptom-group legend span { padding: 0 7px; border-radius: 999px; background: #edf6e8; color: #2f5a20; font-size: 12px; }
+.dsm-selected { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: #f3f8fc; color: #2f4a63; font-size: 13px; line-height: 1.6; }
+.dsm-duration { display: grid; gap: 4px; margin-bottom: 14px; }
+.dsm-duration b { color: #344b4b; font-size: 13px; font-weight: 800; }
+.dsm-duration .ddx-symptom-filter { margin: 0; }
+.dsm-met-count { color: #2f5a20; }
+.dsm-empty { margin: 0; padding: 18px; border: 1px dashed #c8d6e3; border-radius: 10px; color: #56687a; font-size: 14px; line-height: 1.6; text-align: center; }
+.dsm-list { display: grid; gap: 10px; margin-top: 10px; }
+.dsm-card { min-width: 0; padding: 16px; border: 1px solid #d7e2ec; border-radius: 10px; background: #fbfdff; display: grid; gap: 10px; }
+.dsm-card.met { border-color: #6f9f5a; box-shadow: inset 4px 0 0 #4b7b39; background: #f7fbf4; }
+.dsm-card.notmet { opacity: .78; }
+.dsm-card header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.dsm-card header em { display: inline-block; margin-bottom: 4px; padding: 1px 7px; border-radius: 4px; background: #e3eef8; color: #1956a2; font-size: 12px; font-style: normal; font-weight: 800; }
+.dsm-card h4 { margin: 0; color: var(--ink); font-size: 16px; line-height: 1.4; }
+.dsm-card header span { display: block; margin-top: 2px; color: #617083; font-size: 13px; }
+.dsm-status { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.dsm-status.met { background: #4b7b39; color: white; }
+.dsm-status.unknown { background: #fff2e0; color: #9a5a12; }
+.dsm-status.notmet { background: #eef1f4; color: #66737f; }
+.dsm-progress { display: flex; height: 6px; overflow: hidden; border-radius: 999px; background: #eef1f4; }
+.dsm-progress span { flex-basis: 0; }
+.dsm-progress .met { background: #5f9c47; }
+.dsm-progress .unknown { background: #f0b45c; }
+.dsm-progress .notmet { background: #b7c1cb; }
+.dsm-progress-text, .dsm-missing { margin: 0; color: #56687a; font-size: 13px; line-height: 1.5; }
+.dsm-missing b { margin-right: 4px; color: #9a5a12; font-weight: 800; }
+.dsm-card-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.dsm-card .ddx-more { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #d7e2ec; border-radius: 8px; background: white; color: #1956a2; font-size: 13px; font-weight: 800; }
+.dsm-card .ddx-more:hover { border-color: #1956a2; background: #eef6fd; }
+.dsm-detail { display: grid; gap: 12px; padding-top: 4px; }
+.dsm-criteria { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dsm-criterion { padding: 10px 12px; border: 1px solid #e1e8ef; border-radius: 8px; background: white; }
+.dsm-criterion.met { border-left: 4px solid #5f9c47; }
+.dsm-criterion.unknown { border-left: 4px solid #f0b45c; }
+.dsm-criterion.notmet { border-left: 4px solid #b7c1cb; }
+.dsm-criterion-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.dsm-criterion-id { min-width: 30px; padding: 2px 6px; border-radius: 5px; background: #e3eef8; color: #1956a2; font-size: 12px; font-weight: 800; text-align: center; }
+.dsm-criterion-text p { margin: 0 0 4px; color: #22364a; font-size: 14px; line-height: 1.55; }
+.dsm-criterion-text small { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.dsm-pill { padding: 0 7px; border-radius: 999px; font-weight: 800; }
+.dsm-pill.met { background: #edf6e8; color: #2f5a20; }
+.dsm-pill.unknown { background: #fff2e0; color: #9a5a12; }
+.dsm-pill.notmet { background: #eef1f4; color: #66737f; }
+.dsm-count { color: #2f4a63; font-weight: 700; }
+.dsm-source { padding: 0 6px; border-radius: 4px; background: #f0f4f8; color: #5f7183; font-size: 11.5px; font-weight: 700; }
+.dsm-items { display: grid; gap: 4px; margin: 8px 0 0; padding: 0 0 0 40px; list-style: none; }
+.dsm-items li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px dashed #edf1f5; }
+.dsm-items li:first-child { border-top: 0; }
+.dsm-item-mark { color: #9aa8b5; font-size: 12px; text-align: center; }
+.dsm-items li.met .dsm-item-mark { color: #4b7b39; }
+.dsm-item-text { color: #2f4a63; font-size: 13.5px; line-height: 1.5; }
+.dsm-item-text .dsm-source { margin-left: 6px; }
+.dsm-items li.notmet .dsm-item-text { color: #8a97a3; text-decoration: line-through; text-decoration-color: #c3ccd5; }
+.dsm-answer button { min-width: 38px; min-height: 32px; padding: 0 8px; font-size: 15px; }
+.dsm-answer button.present.auto { border-color: #bd5722; color: #bd5722; background: #fff5ee; }
+.dsm-answer button.absent.auto { border-color: #5b7793; color: #5b7793; background: #f3f7fb; }
+.dsm-note { margin: 0; padding: 10px 12px; border-radius: 8px; background: #f3f8fc; color: #2f4a63; font-size: 13px; line-height: 1.6; }
+.dsm-note b { display: block; margin-bottom: 2px; color: #1956a2; font-size: 12.5px; font-weight: 800; }
+.dsm-links { display: flex; flex-wrap: wrap; gap: 6px; }
+#dsm .field { margin-top: 4px; }
+@media (max-width: 760px) {
+  .dsm-symptom-groups { grid-template-columns: 1fr; }
+  .dsm-heading-row { flex-direction: column; }
+  .dsm-heading-actions { justify-content: flex-start; }
+  .dsm-items { padding-left: 0; }
+}
+@media (max-width: 560px) {
+  .dsm-card { padding: 12px; }
+  .dsm-card header { grid-template-columns: 1fr; gap: 6px; }
+  .dsm-status { justify-self: start; }
+  .dsm-criterion-head { grid-template-columns: auto minmax(0, 1fr); }
+  .dsm-criterion-head .dsm-answer { grid-column: 2; justify-self: start; }
+}
+@media (pointer: coarse), (max-width: 1024px) {
+  #dsm .ddx-chips button, #dsm .ddx-symptom-filter button, #dsm .mse-finding button, #dsm .dsm-heading-actions button, #dsm .dsm-links button { min-height: 44px; }
+}

@@ -11,6 +11,9 @@ import {
   type DdxCategory,
   type DdxSymptom,
 } from "./differential-data";
+import { DsmDiagnosis } from "./dsm-diagnosis";
+import { dsmSummaryLines, markKey, rankDisorders } from "./dsm-engine";
+import { DSM_DISORDERS, DSM_SYMPTOMS } from "./dsm-data";
 
 type FormState = Record<string, string>;
 type ScoreMap = Record<string, number | undefined>;
@@ -1365,6 +1368,7 @@ const sections = [
   ["panss", "PANSS"],
   ["bprs", "BPRS"],
   ["ddx", "감별진단"],
+  ["dsm", "DSM 진단"],
   ["summary", "평가 요약"],
 ] as const;
 
@@ -1634,6 +1638,17 @@ export default function Home() {
           ? { state: "partial", badge: "작성 중", description: "감별진단 작성 중" }
           : { state: "empty" };
       })(),
+      dsm: ((): SectionStatus => {
+        const diagnosed = DSM_DISORDERS.filter((d) => form[markKey(d.code)] === "dx").length;
+        if (diagnosed) return { state: "done", badge: `진단 ${diagnosed}`, description: `임상 진단 ${diagnosed}개 선택` };
+        const met = rankDisorders(form).filter((r) => r.status === "met").length;
+        if (met) return { state: "partial", badge: `충족 ${met}`, description: `기준 충족 진단 ${met}개` };
+        const symptoms = DSM_SYMPTOMS.filter((sym) => form[`dsmSym_${sym.key}`] === "present").length;
+        if (symptoms) return { state: "partial", badge: `증상 ${symptoms}`, description: `주호소 증상 ${symptoms}개 선택` };
+        return Object.keys(form).some((key) => key.startsWith("dsm") && filled(key))
+          ? { state: "partial", badge: "작성 중", description: "진단 보조 작성 중" }
+          : { state: "empty" };
+      })(),
       summary: countStatus(SUMMARY_FIELD_KEYS.filter(filled).length, SUMMARY_FIELD_KEYS.length),
     };
   }, [bprs, form, hamd, madrs, mseSelections, panss, phq, ymrs]);
@@ -1764,6 +1779,7 @@ export default function Home() {
           value("ddxNote") ? `- 메모: ${value("ddxNote")}` : undefined,
         ];
       })()),
+      makeSection("DSM-5-TR 진단 보조", dsmSummaryLines(form)),
       makeSection("임상 평가 및 계획", [
         value("impression") ? `진단적 인상: ${value("impression")}` : undefined,
         value("medicalWorkup") ? `의학적 감별/검사: ${value("medicalWorkup")}` : undefined,
@@ -2863,7 +2879,18 @@ export default function Home() {
             <p className="scale-note">이 목록은 흔히 혼동되는 질환을 간추린 참고 자료입니다. 모든 의학적 원인을 포괄하지 않으며, 최종 판단은 진찰과 검사 결과를 종합해 내립니다.</p>
           </Section>
 
-          <Section id="summary" number="12" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
+          <Section id="dsm" number="12" title="DSM-5-TR 진단 보조" description="주호소 증상에서 후보 진단을 찾고, 진단기준을 하나씩 점검합니다. 증상 → 공통 확인 사항 → 기준 점검 순서로 진행하세요.">
+            <DsmDiagnosis
+              form={form}
+              setField={setField}
+              toggleFormValue={toggleFormValue}
+              mseSelections={mseSelections}
+              organicAlerts={ddxFlagCount + DDX_CONDITIONS.filter((condition) => form[`ddx_${condition.code}`] === "suspected").length}
+              onJump={jumpTo}
+            />
+          </Section>
+
+          <Section id="summary" number="13" title="임상 평가 및 요약" description="진단적 인상과 계획을 입력한 뒤 전체 기록을 복사합니다.">
             <div className="stack">
               <Field label="진단적 인상"><textarea rows={3} value={form.impression || ""} onChange={(e) => setField("impression", e.target.value)} placeholder="주요 진단 및 감별진단, 근거" /></Field>
               <Field label="의학적 감별 / 검사"><textarea rows={3} value={form.medicalWorkup || ""} onChange={(e) => setField("medicalWorkup", e.target.value)} placeholder="섬망·물질·신경학적/내과적 원인 평가, 검사 결과" /></Field>
@@ -2926,7 +2953,7 @@ export default function Home() {
       <footer>
         <b>JNUH PSY</b>
         <span>의료진용 임상 기록 보조 도구 · 환자 안전과 기관 지침을 우선하세요.</span>
-        <span className="developer-credit">Developed by JB, Last updated 2026-12-09</span>
+        <span className="developer-credit">Developed by JB, Last updated 2026-12-10</span>
       </footer>
     </main>
   );
