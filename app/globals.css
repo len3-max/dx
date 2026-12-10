@@ -1355,3 +1355,66 @@ footer span { color: #d6e7f8; }
 .side-nav-sub { animation: side-nav-sub-in .18s ease-out; }
 @keyframes side-nav-sub-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .side-nav-sub, .side-nav-chevron { animation: none; transition: none; } }
+
+/* MSE 학습 모드 */
+.mse-learning-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #d7e2ec; border-radius: 10px; background: #f7fafd; }
+.mse-learning-bar.on { border-color: #9fc1e4; background: #eef5fd; }
+.mse-learning-bar > div { display: grid; gap: 2px; min-width: 0; }
+.mse-learning-bar b { color: #1956a2; font-size: 14px; }
+.mse-learning-bar span { color: #56687a; font-size: 13px; line-height: 1.5; }
+.mse-learning-bar button { flex: 0 0 auto; min-height: 40px; padding: 0 14px 0 10px; border: 1px solid #b9cde2; border-radius: 999px; background: white; color: #405569; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
+.mse-learning-bar button i { width: 34px; height: 20px; border-radius: 999px; background: #c8d5e2; position: relative; transition: background .2s; }
+.mse-learning-bar button i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .2s; }
+.mse-learning-bar button[aria-checked="true"] { border-color: #1956a2; color: #1956a2; }
+.mse-learning-bar button[aria-checked="true"] i { background: #1956a2; }
+.mse-learning-bar button[aria-checked="true"] i::after { transform: translateX(14px); }
+
+.mse-compare { margin-bottom: 14px; border: 1px solid #cfe0f1; border-radius: 10px; background: white; }
+.mse-compare summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 11px 14px; cursor: pointer; list-style: none; }
+.mse-compare summary::-webkit-details-marker { display: none; }
+.mse-compare summary::after { content: "⌄"; margin-left: auto; color: #1956a2; }
+.mse-compare[open] summary::after { content: "⌃"; }
+.mse-compare summary span { padding: 1px 7px; border-radius: 4px; background: #1956a2; color: white; font-size: 12px; font-weight: 800; }
+.mse-compare summary b { color: #1c2f45; font-size: 14px; }
+.mse-compare summary small { flex-basis: 100%; color: #56687a; font-size: 13px; }
+.mse-compare-table { display: grid; margin: 0 14px; border-top: 1px solid #e3ebf2; }
+.mse-compare-table > div { display: grid; grid-template-columns: minmax(120px, .8fr) 1.3fr 1.2fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf2f7; font-size: 13px; line-height: 1.5; }
+.mse-compare-table > div:last-child { border-bottom: 0; }
+.mse-compare-head { color: #6a7b8c; font-size: 12px !important; font-weight: 800; }
+.mse-compare-table b { color: #1c2f45; }
+.mse-compare-table b em { margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #f0f3f6; color: #6a7b8c; font-size: 11.5px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.mse-compare-table span { color: #34495e; }
+.mse-source { margin: 0; padding: 8px 14px 10px; color: #7a8a99; font-size: 12px; }
+
+.mse-note-toggle { justify-self: start; margin-top: 6px; min-height: 30px; padding: 0 10px; border: 1px solid #b9cde2; border-radius: 6px; background: white; color: #1956a2; font-size: 12.5px; font-weight: 800; }
+.mse-note-toggle[aria-expanded="true"] { background: #1956a2; border-color: #1956a2; color: white; }
+.mse-option.note-open { grid-column: 1 / -1; }
+.mse-note { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; padding: 12px 14px 4px; border-radius: 8px; background: #f2f7fc; }
+.mse-note > div { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+.mse-note dt { color: #1956a2; font-size: 12.5px; font-weight: 800; line-height: 1.6; }
+.mse-note dd { margin: 0; color: #24384d; font-size: 13.5px; line-height: 1.6; }
+.mse-note .mse-source { padding: 2px 0 8px; }
+@media (max-width: 760px) {
+  .mse-learning-bar { align-items: flex-start; }
+  .mse-compare-table > div { grid-template-columns: 1fr; gap: 2px; }
+  .mse-compare-head { display: none !important; }
+  .mse-compare-table span[role="cell"]:last-child { color: #56687a; }
+  .mse-note > div { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (pointer: coarse), (max-width: 1024px) {
+  .mse-note-toggle { min-height: 44px; padding: 0 14px; }
+  .mse-learning-bar button { min-height: 44px; }
+}
+.mse-compare summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.mse-compare summary::after { grid-column: 3; grid-row: 1 / span 2; margin-left: 0; font-size: 16px; }
+.mse-compare summary small { grid-column: 2; grid-row: 2; }
+.mse-compare summary span { grid-row: 1; }
+/* 학습 모드: 영어 용어 병기 */
+.mse-compare summary span i, .mse-compare-head i { font-style: normal; font-weight: 700; opacity: .75; }
+.mse-compare summary b i { display: block; margin-top: 1px; color: #56687a; font-size: 12.5px; font-style: normal; font-weight: 700; }
+.mse-compare-table b[role="rowheader"] i { display: block; margin-top: 1px; color: #5f7183; font-size: 12px; font-style: normal; font-weight: 600; line-height: 1.35; }
+.mse-note > div { grid-template-columns: 112px minmax(0, 1fr); }
+.mse-note dt i { margin-left: 5px; color: #6a8bb0; font-size: 11.5px; font-style: normal; font-weight: 700; }
+@media (max-width: 760px) {
+  .mse-note > div { grid-template-columns: 1fr; }
+}

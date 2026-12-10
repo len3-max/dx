@@ -12,6 +12,7 @@ import {
   type DdxSymptom,
 } from "./differential-data";
 import { DsmDiagnosis } from "./dsm-diagnosis";
+import { MSE_COMPARES, MSE_NOTES } from "./mse-learning";
 import { dsmSummaryLines, markKey, rankDisorders } from "./dsm-engine";
 import { DSM_DISORDERS, DSM_SYMPTOMS } from "./dsm-data";
 
@@ -1390,6 +1391,9 @@ export default function Home() {
   const [form, setForm] = useState<FormState>({});
   // 사이드 메뉴의 평가척도 하위 목록은 접어 두고, 평가척도를 누르면 펼칩니다.
   const [scalesNavOpen, setScalesNavOpen] = useState(false);
+  // MSE 학습 모드: 켜면 소견별 학습 노트와 비교 카드를 보여 줍니다.
+  const [mseLearning, setMseLearning] = useState(false);
+  const [openMseNotes, setOpenMseNotes] = useState<Record<string, boolean>>({});
   const [scores, setScores] = useState<ScoreMap>(() => emptyScores(PANSS_ITEMS));
   const [bprsScores, setBprsScores] = useState<ScoreMap>(() => emptyScores(BPRS_ITEMS));
   const [phqScores, setPhqScores] = useState<ScoreMap>(() => emptyScores(PHQ_ITEMS));
@@ -2321,6 +2325,15 @@ export default function Home() {
           </Section>
 
           <Section id="mse" number="04" title="Mental Status Examination" description="면담 중 관찰한 소견을 선택하고, 필요한 내용을 추가로 기술합니다.">
+            <div className={`mse-learning-bar ${mseLearning ? "on" : ""}`}>
+              <div>
+                <b>학습 모드</b>
+                <span>소견별 정의·감별·면담 질문과 헷갈리는 소견 비교 카드를 보여 줍니다. 사고 형태·사고 내용·지각·정동부터 제공합니다.</span>
+              </div>
+              <button type="button" role="switch" aria-checked={mseLearning} onClick={() => setMseLearning((on) => !on)}>
+                <i aria-hidden="true" />{mseLearning ? "켜짐" : "꺼짐"}
+              </button>
+            </div>
             <div className="mse-tabs" role="tablist" aria-label="정신상태검사 세부 항목">
               {MSE_SECTIONS.map((section) => (
                 <button
@@ -2351,6 +2364,33 @@ export default function Home() {
                 </div>
                 <p>{activeMse.definition}</p>
               </div>
+              {mseLearning && MSE_COMPARES.filter((compare) => compare.section === activeMse.key).map((compare) => (
+                <details className="mse-compare" key={compare.key}>
+                  <summary>
+                    <span>비교 <i lang="en">Compare</i></span>
+                    <b>{compare.title}<i lang="en">{compare.titleEn}</i></b>
+                    <small>{compare.question}</small>
+                  </summary>
+                  <div className="mse-compare-table" role="table" aria-label={compare.title}>
+                    <div role="row" className="mse-compare-head">
+                      <span role="columnheader">소견 <i lang="en">Term</i></span>
+                      <span role="columnheader">핵심 <i lang="en">Core feature</i></span>
+                      <span role="columnheader">구별 단서 <i lang="en">Clue</i></span>
+                    </div>
+                    {compare.rows.map((row) => (
+                      <div role="row" key={row.term}>
+                        <b role="rowheader">
+                          {row.term}{!row.label && <em>선택지 외</em>}
+                          <i lang="en">{row.en}</i>
+                        </b>
+                        <span role="cell">{row.core}</span>
+                        <span role="cell">{row.clue}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mse-source">참고: {compare.source} · 『마음의 증상과 징후』 내용을 교육용으로 요약</p>
+                </details>
+              ))}
               <div className="mse-toolbar">
                 <span>
                   {mseAssessedCount(activeMse.key)}/{activeMse.options.length} 평가 · 누르지 않은 항목은 미평가로 요약에서 빠집니다
@@ -2375,12 +2415,27 @@ export default function Home() {
               <div className="mse-options">
                 {activeMse.options.map((option) => {
                   const finding = mseSelections[activeMse.key]?.[option.label];
+                  const note = mseLearning ? MSE_NOTES[option.label] : undefined;
+                  const noteKey = `${activeMse.key}:${option.label}`;
+                  const noteOpen = Boolean(note && openMseNotes[noteKey]);
+                  const noteId = `mse-note-${activeMse.key}-${option.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
                   return (
-                    <div className={`mse-option ${finding ?? ""}`} key={option.label}>
+                    <div className={`mse-option ${finding ?? ""} ${noteOpen ? "note-open" : ""}`} key={option.label}>
                       <div className="mse-option-text">
                         <b>{option.label}</b>
                         <small>{option.definition}</small>
                         <span className="mse-example"><em>예</em>{option.example}</span>
+                        {note && (
+                          <button
+                            type="button"
+                            className="mse-note-toggle"
+                            aria-expanded={noteOpen}
+                            aria-controls={noteId}
+                            onClick={() => setOpenMseNotes((current) => ({ ...current, [noteKey]: !noteOpen }))}
+                          >
+                            {noteOpen ? "학습 노트 닫기" : "학습 노트"}
+                          </button>
+                        )}
                       </div>
                       <div className="mse-finding" role="group" aria-label={`${option.label} 소견`}>
                         <button
@@ -2400,6 +2455,15 @@ export default function Home() {
                           − 없음
                         </button>
                       </div>
+                      {note && noteOpen && (
+                        <dl className="mse-note" id={noteId}>
+                          <div><dt>정의<i lang="en">Definition</i></dt><dd>{note.definition}</dd></div>
+                          <div><dt>감별<i lang="en">Differential</i></dt><dd>{note.distinguish}</dd></div>
+                          <div><dt>면담<i lang="en">Interview</i></dt><dd>{note.probe}</dd></div>
+                          <div><dt>임상<i lang="en">Clinical context</i></dt><dd>{note.seenIn}</dd></div>
+                          <p className="mse-source">참고: {note.source} · 『마음의 증상과 징후』 내용을 교육용으로 요약</p>
+                        </dl>
+                      )}
                     </div>
                   );
                 })}
