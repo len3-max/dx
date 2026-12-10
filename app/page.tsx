@@ -1976,12 +1976,13 @@ export default function Home() {
     );
   };
 
-  // 이름·성별·나이 중 입력된 것만 "홍길동 · M · 45세" 형태로 보여 줍니다.
-  const patientSummary = [
-    form.name?.trim(),
+  // 이름 아래에 "M / 77"처럼 성별·나이를 보여 줍니다. 입력된 것만 씁니다.
+  const patientName = form.name?.trim() ?? "";
+  const patientDetail = [
     form.sex ? SEX_SHORT[form.sex] ?? form.sex : undefined,
-    form.age?.trim() ? `${form.age.trim()}세` : undefined,
-  ].filter(Boolean).join(" · ");
+    form.age?.trim() || undefined,
+  ].filter(Boolean).join(" / ");
+  const patientSummary = [patientName, patientDetail].filter(Boolean).join(" · ");
 
   const jumpTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2049,6 +2050,21 @@ export default function Home() {
       <div className="page-shell">
         <aside className="side-nav" aria-label="평가 항목">
           <strong className="side-nav-title">평가 항목</strong>
+          <button
+            type="button"
+            className={`patient-card ${patientSummary ? "" : "empty"}`}
+            onClick={() => jumpTo("patient")}
+            aria-label={patientSummary ? `대상자: ${patientSummary}. 환자 정보로 이동` : "대상자 정보 미입력. 환자 정보로 이동"}
+          >
+            {patientSummary ? (
+              <>
+                {patientName && <b>{patientName}</b>}
+                {patientDetail && <span>{patientDetail}</span>}
+              </>
+            ) : (
+              <span>대상자 정보 미입력</span>
+            )}
+          </button>
           <nav>
             {sections.map(([id, label], index) => (
               <div className="side-nav-group" key={id}>
@@ -2061,11 +2077,6 @@ export default function Home() {
                   <span>{String(index + 1).padStart(2, "0")}</span>{label}
                   <NavBadge status={sectionStatus[id]} />
                 </button>
-                {id === "patient" && patientSummary && (
-                  <button type="button" className="patient-pin side" onClick={() => jumpTo("patient")} aria-label={`환자 정보: ${patientSummary}. 환자 정보로 이동`}>
-                    <b>{patientSummary}</b>
-                  </button>
-                )}
                 {id === "scales" && (
                   <div className="side-nav-sub">
                     {SCALE_SUBSECTIONS.map(([subId, subLabel]) => (
