@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   DDX_CATEGORIES,
   DDX_CONDITIONS,
@@ -13,6 +13,7 @@ import {
 } from "./differential-data";
 import { DsmDiagnosis } from "./dsm-diagnosis";
 import { MSE_COMPARES, MSE_CONCEPTS, MSE_NOTES } from "./mse-learning";
+import { SCALE_MSE_LINKS } from "./scale-mse";
 import { dsmSummaryLines, markKey, rankDisorders } from "./dsm-engine";
 import { DSM_DISORDERS, DSM_SYMPTOMS } from "./dsm-data";
 
@@ -206,6 +207,7 @@ type BprsItem = {
   englishName: string;
   source: "언어적 보고" | "행동 관찰";
   definition: string;
+  example: string;
 };
 type MseOption = { label: string; definition: string; example: string };
 // MSE 소견: 있음(+) / 없음(-). 항목이 없으면 미평가입니다.
@@ -936,57 +938,57 @@ const MADRS_ITEMS: AnchoredItem[] = [
 ];
 
 const PANSS_ITEMS: PanssItem[] = [
-  { code: "P1", name: "망상", englishName: "Delusions", group: "P", definition: "현실적 근거가 없고 문화적 맥락으로 설명되지 않는 확고한 믿음.", example: "근거 없이 ‘누군가 음식에 독을 탄다’고 확신하며 식사를 거부함." },
-  { code: "P2", name: "개념의 와해", englishName: "Conceptual Disorganization", group: "P", definition: "목표지향적인 사고의 조직이 흐트러져 말의 연결과 이해가 어려운 상태.", example: "질문과 무관한 주제로 계속 이동하거나 문장 간 논리적 연결이 끊김." },
-  { code: "P3", name: "환각행동", englishName: "Hallucinatory Behavior", group: "P", definition: "외부 자극 없이 지각을 경험하며 그에 반응하는 상태.", example: "아무도 없는 곳을 보며 대화하거나 목소리의 지시에 따라 행동함." },
-  { code: "P4", name: "흥분", englishName: "Excitement", group: "P", definition: "과도한 활동성, 고양된 긴장, 빠른 행동으로 나타나는 통제 어려운 활성화.", example: "면담 중 계속 서성이고 큰 소리로 끼어들며 앉아 있기 어려워함." },
-  { code: "P5", name: "과대성", englishName: "Grandiosity", group: "P", definition: "자신의 능력·지위·정체성을 비현실적으로 높게 평가하는 믿음.", example: "특별한 능력으로 국가를 구할 수 있으며 유명 인사가 자신을 찾는다고 주장함." },
-  { code: "P6", name: "의심/피해감", englishName: "Suspiciousness/Persecution", group: "P", definition: "타인의 의도를 부당하게 의심하거나 자신이 해를 입는다고 느끼는 경향.", example: "의료진이 자신을 속이려 한다며 질문을 거부하고 주변을 경계함." },
-  { code: "P7", name: "적개심", englishName: "Hostility", group: "P", definition: "분노와 원망이 언어·표정·행동으로 드러나는 상태.", example: "비꼬는 말, 욕설, 위협적인 자세 또는 공격 행동을 보임." },
-  { code: "N1", name: "둔마된 정동", englishName: "Blunted Affect", group: "N", definition: "표정, 목소리, 몸짓 등 감정 표현의 범위와 강도가 감소한 상태.", example: "슬픈 내용을 말하면서도 표정 변화가 거의 없고 목소리가 단조로움." },
-  { code: "N2", name: "감정적 위축", englishName: "Emotional Withdrawal", group: "N", definition: "감정적으로 관계에 참여하고 반응하는 정도가 감소한 상태.", example: "가족이나 중요한 사건을 이야기해도 정서적 관여가 거의 보이지 않음." },
-  { code: "N3", name: "빈약한 라포", englishName: "Poor Rapport", group: "N", definition: "면담자와의 상호작용에서 공감, 개방성, 친밀감이 부족한 상태.", example: "눈맞춤과 반응이 적고 기계적으로 단답하며 관계 형성이 어려움." },
-  { code: "N4", name: "수동적/무감동적 사회적 위축", englishName: "Passive/Apathetic Social Withdrawal", group: "N", definition: "관심과 동기 부족으로 사회적 활동에 수동적으로 참여하지 않는 상태.", example: "권유가 없으면 방에서 나오지 않고 대인활동을 스스로 시작하지 않음." },
-  { code: "N5", name: "추상적 사고의 어려움", englishName: "Difficulty in Abstract Thinking", group: "N", definition: "비유, 공통점, 개념화처럼 구체적 사실을 넘어 사고하는 능력의 저하.", example: "‘돌다리도 두드려 보고 건너라’를 문자 그대로 다리 이야기로만 해석함." },
-  { code: "N6", name: "대화의 자발성과 흐름 부족", englishName: "Lack of Spontaneity and Flow of Conversation", group: "N", definition: "대화 시작과 유지가 어렵고 말의 양·유창성·생산성이 감소한 상태.", example: "질문마다 한두 단어로만 답하고 추가 질문 없이는 대화가 이어지지 않음." },
-  { code: "N7", name: "상동적 사고", englishName: "Stereotyped Thinking", group: "N", definition: "사고의 유연성이 줄어 같은 주제나 표현을 반복하는 상태.", example: "질문이 바뀌어도 동일한 문구나 한 가지 관심사로 반복해서 돌아감." },
-  { code: "G1", name: "신체적 관심", englishName: "Somatic Concern", group: "G", definition: "신체 상태나 질병에 과도하게 몰두하거나 비현실적으로 염려하는 상태.", example: "검사상 이상이 없는데도 심각한 암이 있다고 반복적으로 호소함." },
-  { code: "G2", name: "불안", englishName: "Anxiety", group: "G", definition: "현재 또는 예상되는 위험에 대한 걱정과 긴장, 자율신경 증상.", example: "계속 최악의 상황을 걱정하며 안절부절못하고 심계항진을 호소함." },
-  { code: "G3", name: "죄책감", englishName: "Guilt Feelings", group: "G", definition: "과거 행동에 대한 부적절하거나 과도한 자책과 후회.", example: "사소한 실수를 가족의 불행 원인이라 여기며 용서받을 수 없다고 말함." },
-  { code: "G4", name: "긴장", englishName: "Tension", group: "G", definition: "불안과 관련된 뚜렷한 신체적 긴장 및 운동성 표현.", example: "주먹을 꽉 쥐고 몸이 경직되며 떨거나 자세를 자주 바꿈." },
-  { code: "G5", name: "매너리즘과 자세", englishName: "Mannerisms and Posturing", group: "G", definition: "부자연스럽고 기이하거나 과장된 동작 및 자세.", example: "목적 없이 특정 손동작을 반복하거나 이상한 자세를 오래 유지함." },
-  { code: "G6", name: "우울", englishName: "Depression", group: "G", definition: "슬픔, 의욕 저하, 비관, 무가치감으로 나타나는 지속적 저조한 기분.", example: "즐거움을 느끼지 못하고 미래가 없다고 말하며 눈물을 보임." },
-  { code: "G7", name: "운동성 지체", englishName: "Motor Retardation", group: "G", definition: "움직임과 말, 반응 속도가 전반적으로 느려진 상태.", example: "대답 전 긴 침묵이 있고 천천히 걷거나 동작 시작이 현저히 늦음." },
-  { code: "G8", name: "비협조성", englishName: "Uncooperativeness", group: "G", definition: "불신, 방어, 반항 등으로 평가나 치료 요구에 적극적으로 저항하는 상태.", example: "면담 질문에 답하지 않고 검사나 투약을 반복적으로 거부함." },
-  { code: "G9", name: "비정상적 사고내용", englishName: "Unusual Thought Content", group: "G", definition: "기이하거나 비현실적이고 일상 기능을 방해하는 사고 내용.", example: "생각이 전파된다고 믿거나 특정 숫자에 특별한 우주적 의미가 있다고 몰두함." },
-  { code: "G10", name: "지남력 장애", englishName: "Disorientation", group: "G", definition: "시간, 장소, 사람 또는 상황을 정확히 파악하는 능력의 저하.", example: "병원을 집이라고 하거나 날짜와 현재 상황을 반복해서 틀림." },
-  { code: "G11", name: "주의력 저하", englishName: "Poor Attention", group: "G", definition: "주의를 집중·유지하거나 필요에 따라 전환하는 능력의 저하.", example: "간단한 질문 중에도 주변 소리에 쉽게 산만해져 대화를 따라가지 못함." },
-  { code: "G12", name: "판단력과 병식의 결여", englishName: "Lack of Judgment and Insight", group: "G", definition: "정신과적 상태와 치료 필요성을 인식하고 현실적인 결정을 내리는 능력의 부족.", example: "뚜렷한 증상에도 문제가 전혀 없다고 하며 위험한 귀가를 고집함." },
-  { code: "G13", name: "의지의 장애", englishName: "Disturbance of Volition", group: "G", definition: "생각과 행동을 의도적으로 시작·지속·조절하는 능력의 저하.", example: "기본적인 일상 과제를 결정하거나 시작하지 못해 계속 지시가 필요함." },
-  { code: "G14", name: "충동조절 저하", englishName: "Poor Impulse Control", group: "G", definition: "욕구나 감정을 숙고 없이 행동으로 옮기며 통제가 어려운 상태.", example: "사소한 자극에 갑자기 물건을 던지거나 자해 행동을 시도함." },
-  { code: "G15", name: "몰두", englishName: "Preoccupation", group: "G", definition: "내적 생각과 감정에 지나치게 빠져 외부 환경과의 접촉이 감소한 상태.", example: "면담 중 내부 생각에 잠겨 질문을 놓치고 주변 상황에 거의 반응하지 않음." },
-  { code: "G16", name: "능동적 사회적 회피", englishName: "Active Social Avoidance", group: "G", definition: "두려움·불신·적대감 때문에 의도적으로 사람과 상황을 피하는 상태.", example: "해를 입을까 두려워 가족과 의료진을 피하고 문을 잠근 채 나오지 않음." },
+  { code: "P1", name: "망상", englishName: "Delusions", group: "P", definition: "사실이 아니고 반대 증거에도 흔들리지 않으며, 문화적 배경으로 설명되지 않는 믿음. 확신의 정도와 행동에 미친 영향을 함께 평가함.", example: "‘누군가 음식에 독을 탄다’고 확신해 식사를 거부하고, 근거를 물어도 흔들리지 않음." },
+  { code: "P2", name: "개념의 와해", englishName: "Conceptual Disorganization", group: "P", definition: "사고의 목표지향성과 연결이 무너진 와해된 사고 과정. 우원·접선적 사고부터 연상 이완, 말비빔까지를 포함함.", example: "입원 이유를 묻자 어린 시절 이야기로 빠져 끝내 답하지 못하고, 문장 사이 연결이 보이지 않음." },
+  { code: "P3", name: "환각행동", englishName: "Hallucinatory Behavior", group: "P", definition: "외부 자극으로 설명되지 않는 지각을 보고하거나, 그 지각에 반응하는 행동이 관찰되는 상태. 사고·말·행동에 미치는 영향을 함께 평가함.", example: "아무도 없는데 욕하는 목소리가 들린다고 하며, 면담 중 허공을 보고 대답하듯 중얼거림." },
+  { code: "P4", name: "흥분", englishName: "Excitement", group: "P", definition: "과다활동, 긴장 고조, 자극에 대한 과민 반응 등으로 나타나는 과도한 활성화 상태.", example: "면담 내내 서성이며 큰 소리로 끼어들고, 말이 빨라 중단시키기 어려움." },
+  { code: "P5", name: "과대성", englishName: "Grandiosity", group: "P", definition: "자신의 능력·지위·재산·사명을 비현실적으로 높게 평가하는 상태. 과장된 자신감부터 과대망상까지를 포함함.", example: "특별한 능력으로 국가를 구할 사명이 있다며, 유명 인사가 자신을 찾고 있다고 주장함." },
+  { code: "P6", name: "의심/피해감", englishName: "Suspiciousness/Persecution", group: "P", definition: "타인이 자신에게 악의를 품고 있다는 비현실적이거나 과장된 생각. 막연한 경계와 불신부터 피해망상까지를 포함함.", example: "의료진이 자신을 속이려 한다며 질문의 이유를 캐묻고, 병원이 자신을 해치려 한다고 확신함." },
+  { code: "P7", name: "적개심", englishName: "Hostility", group: "P", definition: "분노와 원망이 말·표정·행동으로 드러나는 상태. 비꼼과 적대적 태도부터 위협과 공격 행동까지를 포함함.", example: "비꼬는 말과 욕설을 하고, 주먹을 쥔 채 면담자에게 다가오며 위협함." },
+  { code: "N1", name: "둔마된 정동", englishName: "Blunted Affect", group: "N", definition: "표정, 목소리, 몸짓으로 드러나는 감정 표현의 범위와 강도가 줄어든 상태(제한된 정동에서 무감동 정동까지).", example: "가족의 죽음을 이야기하면서도 표정 변화가 거의 없고 목소리가 단조로움." },
+  { code: "N2", name: "감정적 위축", englishName: "Emotional Withdrawal", group: "N", definition: "일상의 사건과 사람에 대한 관심, 관여, 정서적 참여가 줄어든 상태. 면담 관찰과 함께 평소 생활에 대한 정보로 평가함.", example: "가족 면회나 병동 활동에 무관심하고, 중요한 일에도 정서적으로 관여하지 않음." },
+  { code: "N3", name: "빈약한 라포", englishName: "Poor Rapport", group: "N", definition: "면담자와의 상호작용에서 공감, 개방성, 친밀감이 부족해 정서적 교류가 어려운 상태.", example: "눈맞춤을 거의 하지 않고 기계적으로 단답하며, 대화에 거리를 둠." },
+  { code: "N4", name: "수동적/무감동적 사회적 위축", englishName: "Passive/Apathetic Social Withdrawal", group: "N", definition: "무감동과 동기 부족으로 사회적 상호작용과 활동에 수동적으로만 참여하는 상태.", example: "권유가 없으면 방에서 나오지 않고, 대인 활동을 스스로 시작하지 않음." },
+  { code: "N5", name: "추상적 사고의 어려움", englishName: "Difficulty in Abstract Thinking", group: "N", definition: "비유, 공통점, 개념화처럼 구체적 사실을 넘어 추상적으로 사고하는 능력이 떨어진 상태(구체적 사고). 교육 수준을 고려해 평가함.", example: "‘돌다리도 두드려 보고 건너라’를 다리 건너는 방법으로만 설명하고, 사과와 배의 공통점을 ‘둘 다 깎아 먹는다’고 답함." },
+  { code: "N6", name: "대화의 자발성과 흐름 부족", englishName: "Lack of Spontaneity and Flow of Conversation", group: "N", definition: "대화를 시작하고 이어가는 자발성과 흐름이 줄어 말의 양과 생산성이 감소한 상태(언어 빈곤).", example: "질문마다 한두 단어로만 답하고, 추가 질문이 없으면 대화가 이어지지 않음." },
+  { code: "N7", name: "상동적 사고", englishName: "Stereotyped Thinking", group: "N", definition: "사고의 유연성과 자발성이 줄어 경직되고 반복적인 사고 틀에 머무는 상태. 질문이 바뀌어도 이전 반응을 되풀이하는 보속과 달리 사고 방식 자체가 경직됨.", example: "어떤 주제로 질문해도 같은 문구와 한 가지 관심사로 돌아가고, 다른 관점을 받아들이지 못함." },
+  { code: "G1", name: "신체적 관심", englishName: "Somatic Concern", group: "G", definition: "신체 건강이나 질병에 대한 과도한 염려와 몰두. 막연한 걱정부터 확고한 신체망상까지를 포함함.", example: "검사상 이상이 없는데도 몸속에 암이 퍼졌다고 반복해서 호소함." },
+  { code: "G2", name: "불안", englishName: "Anxiety", group: "G", definition: "현재나 미래에 대한 걱정, 두려움, 긴장을 주관적으로 경험하는 상태. 환자 보고를 중심으로 평가함.", example: "계속 최악의 상황을 걱정하며 가슴이 두근거리고 잠들기 어렵다고 호소함." },
+  { code: "G3", name: "죄책감", englishName: "Guilt Feelings", group: "G", definition: "과거의 실제 또는 상상된 잘못에 대한 과도한 자책과 후회. 심하면 죄업망상에 이름.", example: "사소한 실수가 가족 불행의 원인이라며 용서받을 수 없다고 말함." },
+  { code: "G4", name: "긴장", englishName: "Tension", group: "G", definition: "불안과 관련해 겉으로 드러나는 신체적 긴장과 운동성 표현(경직, 떨림, 발한, 안절부절).", example: "주먹을 꽉 쥐고 몸이 굳어 있으며, 손을 떨고 자세를 자주 바꿈." },
+  { code: "G5", name: "매너리즘과 자세", englishName: "Mannerisms and Posturing", group: "G", definition: "일상 동작을 부자연스럽고 기이하게 과장해서 하거나(매너리즘), 이상한 자세를 취하고 유지하는 상태(자세 취하기). 목적 없는 같은 동작을 반복하는 상동증과는 구별함.", example: "악수할 때 손을 기이하게 비틀어 내밀고, 불편해 보이는 자세로 한참 서 있음." },
+  { code: "G6", name: "우울", englishName: "Depression", group: "G", definition: "슬픔, 낙담, 무력감, 비관으로 나타나는 우울한 기분. 환자 보고와 관찰을 함께 반영함.", example: "즐거움을 느끼지 못하고 미래가 없다고 말하며 눈물을 보임." },
+  { code: "G7", name: "운동성 지체", englishName: "Motor Retardation", group: "G", definition: "움직임과 말이 느려지고 줄어든 운동 활동의 감소(정신운동 지체).", example: "대답 전 긴 침묵이 있고, 천천히 걸으며 동작을 시작하는 데 오래 걸림." },
+  { code: "G8", name: "비협조성", englishName: "Uncooperativeness", group: "G", definition: "면담자, 의료진, 가족의 요구에 적극적으로 따르지 않는 상태. 불신, 방어, 반항, 거부가 원인일 수 있음.", example: "면담 질문에 답하지 않고 검사와 투약을 반복해서 거부함." },
+  { code: "G9", name: "비정상적 사고내용", englishName: "Unusual Thought Content", group: "G", definition: "기이하고 현실에서 일어날 수 없는 내용의 사고. 확신의 정도보다 내용이 얼마나 기이한지를 봄(확신은 P1 망상에서 평가).", example: "몸속에 다른 사람의 장기가 들어와 있다거나, 특정 숫자에 우주적 의미가 있다고 말함." },
+  { code: "G10", name: "지남력 장애", englishName: "Disorientation", group: "G", definition: "시간, 장소, 사람, 상황을 정확히 파악하는 능력이 떨어진 상태.", example: "병원을 집이라고 하고, 날짜와 현재 상황을 반복해서 틀림." },
+  { code: "G11", name: "주의력 저하", englishName: "Poor Attention", group: "G", definition: "주의를 집중·유지하거나 필요에 따라 전환하는 능력이 떨어진 상태. 주변 자극에 쉽게 산만해짐.", example: "간단한 질문 중에도 복도 소리에 주의를 빼앗겨 대화를 따라가지 못함." },
+  { code: "G12", name: "판단력과 병식의 결여", englishName: "Lack of Judgment and Insight", group: "G", definition: "자신의 정신과적 상태와 치료 필요성을 인식하는 능력(병식)과, 그에 맞게 현실적인 결정을 내리는 능력(판단력)이 부족한 상태.", example: "뚜렷한 증상에도 문제가 전혀 없다고 하며 치료를 거부하고 위험한 귀가를 고집함." },
+  { code: "G13", name: "의지의 장애", englishName: "Disturbance of Volition", group: "G", definition: "생각과 행동을 의도적으로 시작·지속·조절하는 능력이 떨어진 상태. 양가감정으로 결정을 내리지 못하는 경우를 포함함.", example: "기본적인 일상 과제를 결정하거나 시작하지 못해 계속 지시가 필요함." },
+  { code: "G14", name: "충동조절 저하", englishName: "Poor Impulse Control", group: "G", definition: "욕구나 감정을 숙고 없이 행동으로 옮겨 통제하기 어려운 상태.", example: "사소한 자극에 갑자기 물건을 던지거나 자해를 시도함." },
+  { code: "G15", name: "몰두", englishName: "Preoccupation", group: "G", definition: "내적인 생각과 감정, 자폐적 경험에 빠져 현실 지향성과 외부 접촉이 줄어든 상태. 특정 걱정거리로 대화가 돌아오는 MSE의 몰두(Preoccupation)와는 다름.", example: "면담 중 혼자 생각에 잠겨 질문을 놓치고, 주변 상황에 거의 반응하지 않음." },
+  { code: "G16", name: "능동적 사회적 회피", englishName: "Active Social Avoidance", group: "G", definition: "두려움, 불신, 적대감 때문에 의도적으로 사람과 상황을 피하는 상태. 무관심에 의한 수동적 위축(N4)과 구별함.", example: "해를 입을까 두려워 가족과 의료진을 피하고, 문을 잠근 채 나오지 않음." },
 ];
 
 const BPRS_ITEMS: BprsItem[] = [
-  { code: "B1", name: "신체적 염려", englishName: "Somatic Concern", source: "언어적 보고", definition: "신체적 건강에 대한 관심의 정도, 신체적 질병에 대한 두려움, 건강염려증." },
-  { code: "B2", name: "불안", englishName: "Anxiety", source: "언어적 보고", definition: "현재나 미래에 대한 걱정, 두려움, 지나친 근심." },
-  { code: "B3", name: "감정적 철퇴", englishName: "Emotional Withdrawal", source: "행동 관찰", definition: "자발적인 상호작용의 결여, 고립, 다른 사람과 관계를 맺는 것의 결핍." },
-  { code: "B4", name: "개념적인 와해", englishName: "Conceptual Disorganization", source: "언어적 보고", definition: "사고 과정이 혼란되어 있고, 연결이 되지 않고 와해되어 있는 정도." },
-  { code: "B5", name: "죄책감", englishName: "Guilt Feelings", source: "언어적 보고", definition: "자기 비난이나 수치심, 과거 행동에 대한 지나친 자책." },
-  { code: "B6", name: "긴장", englishName: "Tension", source: "행동 관찰", definition: "긴장의 신체적 표현, 과잉활동성." },
-  { code: "B7", name: "반복적 행동과 자세", englishName: "Mannerisms and Posturing", source: "행동 관찰", definition: "이상하고 기괴하며 자연스럽지 못한 동작과 운동 행동. 틱은 포함하지 않음." },
-  { code: "B8", name: "과대성", englishName: "Grandiosity", source: "언어적 보고", definition: "자신에 대한 과장된 생각, 오만함, 일상적이지 않은 힘과 능력에 대한 과신." },
-  { code: "B9", name: "우울한 정동", englishName: "Depressive Mood", source: "언어적 보고", definition: "슬픔, 의기소침함, 낙담한 기분, 염세적 태도." },
-  { code: "B10", name: "적대감", englishName: "Hostility", source: "언어적 보고", definition: "타인에 대한 원한이나 경멸, 호전적 태도. 평가자에 대한 태도는 비협조성에서 평가." },
-  { code: "B11", name: "의심", englishName: "Suspiciousness", source: "언어적 보고", definition: "불신, 다른 사람이 환자에게 악의나 차별적 의도를 가지고 있다는 믿음." },
-  { code: "B12", name: "환각 행동", englishName: "Hallucinatory Behavior", source: "언어적 보고", definition: "외부 자극이 없는데도 스스로 느끼는 지각." },
-  { code: "B13", name: "운동 지체", englishName: "Motor Retardation", source: "행동 관찰", definition: "느린 움직임이나 말에서 시사되는 에너지 수준의 감소." },
-  { code: "B14", name: "비협조성", englishName: "Uncooperativeness", source: "행동 관찰", definition: "저항, 방어적 태도, 권위에 대한 부인." },
-  { code: "B15", name: "이상한 사고 내용", englishName: "Unusual Thought Content", source: "언어적 보고", definition: "일상적이지 않으며 기괴한 사고 내용." },
-  { code: "B16", name: "둔마된 정동", englishName: "Blunted Affect", source: "행동 관찰", definition: "감소된 정서적 어조와 정상적인 감정 강도의 감소." },
-  { code: "B17", name: "흥분성", englishName: "Excitement", source: "행동 관찰", definition: "고조된 감정의 반응성, 초조, 과잉 행동." },
-  { code: "B18", name: "지남력 장애", englishName: "Disorientation", source: "언어적 보고", definition: "시간, 장소, 사람에 대한 적절한 연상의 장애." },
+  { code: "B1", name: "신체적 염려", englishName: "Somatic Concern", source: "언어적 보고", definition: "신체적 건강에 대한 관심의 정도, 신체적 질병에 대한 두려움, 건강염려증.", example: "검사상 큰 이상이 없는데도 소화가 안 되고 심장이 멎을 것 같다며 반복해서 검사를 요구함." },
+  { code: "B2", name: "불안", englishName: "Anxiety", source: "언어적 보고", definition: "현재나 미래에 대한 걱정, 두려움, 지나친 근심.", example: "앞으로 무슨 일이 생길지 걱정되어 잠을 못 자고, 계속 마음이 불안하다고 호소함." },
+  { code: "B3", name: "감정적 철퇴", englishName: "Emotional Withdrawal", source: "행동 관찰", definition: "자발적인 상호작용의 결여, 고립, 다른 사람과 관계를 맺는 것의 결핍.", example: "면담 중 먼저 말을 꺼내지 않고, 눈맞춤과 표정 반응이 적으며 거리를 둠." },
+  { code: "B4", name: "개념적인 와해", englishName: "Conceptual Disorganization", source: "언어적 보고", definition: "사고 과정이 혼란되어 있고, 연결이 되지 않고 와해되어 있는 정도.", example: "질문과 상관없는 이야기로 비스듬히 벗어나고, 문장 사이 연결을 따라가기 어려움." },
+  { code: "B5", name: "죄책감", englishName: "Guilt Feelings", source: "언어적 보고", definition: "자기 비난이나 수치심, 과거 행동에 대한 지나친 자책.", example: "오래전 사소한 일을 들어 ‘다 내 잘못이다, 벌을 받아야 한다’고 반복해서 자책함." },
+  { code: "B6", name: "긴장", englishName: "Tension", source: "행동 관찰", definition: "긴장의 신체적 표현, 과잉활동성.", example: "손을 비비고 다리를 떨며, 몸이 굳은 채 자세를 자주 바꿈." },
+  { code: "B7", name: "반복적 행동과 자세", englishName: "Mannerisms and Posturing", source: "행동 관찰", definition: "이상하고 기괴하며 자연스럽지 못한 동작과 운동 행동. 틱은 포함하지 않음.", example: "손가락을 기이하게 꼬는 동작을 하거나, 불편해 보이는 자세를 오래 유지함." },
+  { code: "B8", name: "과대성", englishName: "Grandiosity", source: "언어적 보고", definition: "자신에 대한 과장된 생각, 오만함, 일상적이지 않은 힘과 능력에 대한 과신.", example: "자신이 특별한 사명을 받았다며 곧 큰 사업으로 세계적인 부자가 될 것이라고 말함." },
+  { code: "B9", name: "우울한 정동", englishName: "Depressive Mood", source: "언어적 보고", definition: "슬픔, 의기소침함, 낙담한 기분, 염세적 태도.", example: "‘아무 희망이 없다, 사는 게 의미가 없다’고 말하며 눈물을 보임." },
+  { code: "B10", name: "적대감", englishName: "Hostility", source: "언어적 보고", definition: "타인에 대한 원한이나 경멸, 호전적 태도. 평가자에 대한 태도는 비협조성에서 평가.", example: "가족과 이웃을 욕하며 ‘다들 가만두지 않겠다’고 말함." },
+  { code: "B11", name: "의심", englishName: "Suspiciousness", source: "언어적 보고", definition: "불신, 다른 사람이 환자에게 악의나 차별적 의도를 가지고 있다는 믿음.", example: "주변 사람들이 자신을 감시하고 해치려 한다고 의심하며 음식에 손대지 않음." },
+  { code: "B12", name: "환각 행동", englishName: "Hallucinatory Behavior", source: "언어적 보고", definition: "외부 자극이 없는데도 스스로 느끼는 지각.", example: "아무도 없는데 자신을 비난하는 목소리가 들린다고 하고, 허공을 보며 대답함." },
+  { code: "B13", name: "운동 지체", englishName: "Motor Retardation", source: "행동 관찰", definition: "느린 움직임이나 말에서 시사되는 에너지 수준의 감소.", example: "질문 후 대답까지 오래 걸리고, 말과 움직임이 전반적으로 느림." },
+  { code: "B14", name: "비협조성", englishName: "Uncooperativeness", source: "행동 관찰", definition: "저항, 방어적 태도, 권위에 대한 부인.", example: "면담 질문에 답하지 않거나 퉁명스럽게 거부하고, 검사에 응하지 않음." },
+  { code: "B15", name: "이상한 사고 내용", englishName: "Unusual Thought Content", source: "언어적 보고", definition: "일상적이지 않으며 기괴한 사고 내용.", example: "자신의 생각이 방송으로 퍼진다거나, 몸속에 기계가 심어져 있다고 말함." },
+  { code: "B16", name: "둔마된 정동", englishName: "Blunted Affect", source: "행동 관찰", definition: "감소된 정서적 어조와 정상적인 감정 강도의 감소.", example: "중요한 이야기를 할 때도 표정과 목소리 변화가 거의 없음." },
+  { code: "B17", name: "흥분성", englishName: "Excitement", source: "행동 관찰", definition: "고조된 감정의 반응성, 초조, 과잉 행동.", example: "흥분해 큰 소리로 말하고 서성이며, 작은 자극에도 과하게 반응함." },
+  { code: "B18", name: "지남력 장애", englishName: "Disorientation", source: "언어적 보고", definition: "시간, 장소, 사람에 대한 적절한 연상의 장애.", example: "지금 있는 곳을 집이라고 하거나 연도와 날짜를 틀림." },
 ];
 
 const MSE_SECTIONS: MseSection[] = [
@@ -1221,6 +1223,11 @@ const MSE_SECTIONS: MseSection[] = [
     ],
   },
 ];
+
+// MSE 소견 이름 → 소속 영역. 평가척도 문항에서 관련 MSE 소견으로 이동할 때 씁니다.
+const MSE_SECTION_OF: Record<string, string> = Object.fromEntries(
+  MSE_SECTIONS.flatMap((section) => section.options.map((option) => [option.label, section.key])),
+);
 
 const CSSRS_IDEATION_ITEMS: CssrsIdeationItem[] = [
   {
@@ -2000,6 +2007,13 @@ export default function Home() {
 
   const jumpTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const openMseSection = (sectionKey: string) => {
+    setActiveMseSection(sectionKey);
+    jumpTo("mse");
+  };
+  const renderMseLinks = (code: string) => (
+    <MseLinks code={code} selections={mseSelections} onOpen={openMseSection} />
+  );
 
   const activeMse = MSE_SECTIONS.find((section) => section.key === activeMseSection)
     || MSE_SECTIONS[0];
@@ -2632,6 +2646,7 @@ export default function Home() {
                     activeCode={activeHamdItem}
                     onActiveChange={setActiveHamdItem}
                     onScore={(code, score) => setHamdScores(toggleScore(code, score))}
+                    renderExtra={renderMseLinks}
                   />
                   <p className="scale-note">HAM-D는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간(Zimmerman et al., 2013)은 참고용이며 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
                 </div>
@@ -2687,6 +2702,7 @@ export default function Home() {
                     activeCode={activeMadrsItem}
                     onActiveChange={setActiveMadrsItem}
                     onScore={(code, score) => setMadrsScores(toggleScore(code, score))}
+                    renderExtra={renderMseLinks}
                   />
                   <p className="scale-note">MADRS는 교육받은 임상가가 면담과 관찰을 바탕으로 시행합니다. 해석 구간은 연구마다 조금씩 다르며 참고용으로만 쓰고 진단을 대신하지 않습니다. 문항 설명은 원척도를 요약 번역한 것이므로 기관에서 쓰는 공식 한국어판 지침을 우선하세요.</p>
                 </div>
@@ -2735,6 +2751,7 @@ export default function Home() {
                     activeCode={activeYmrsItem}
                     onActiveChange={setActiveYmrsItem}
                     onScore={(code, score) => setYmrsScores(toggleScore(code, score))}
+                    renderExtra={renderMseLinks}
                   />
                   <p className="scale-note">YMRS는 교육받은 임상가가 환자 면담과 행동 관찰, 가족·치료진의 보고를 종합해 시행합니다. 결과 구간은 참고용이며 진단을 대신하지 않습니다.</p>
                 </div>
@@ -2777,6 +2794,7 @@ export default function Home() {
                             <summary>임상 예시 보기</summary>
                             <span>{item.example}</span>
                           </details>
+                          {renderMseLinks(item.code)}
                         </div>
                         <div
                           className="score-buttons"
@@ -2830,6 +2848,11 @@ export default function Home() {
                             <small>{item.source}</small>
                           </div>
                           <p>{item.definition}</p>
+                          <details>
+                            <summary>임상 예시 보기</summary>
+                            <span>{item.example}</span>
+                          </details>
+                          {renderMseLinks(item.code)}
                         </div>
                         <div
                           className="score-buttons"
@@ -3131,6 +3154,44 @@ export default function Home() {
   );
 }
 
+/** 척도 문항과 관련된 MSE 소견. 현재 MSE 기록 상태를 함께 보여 주고, 누르면 해당 MSE 영역으로 이동합니다. */
+function MseLinks({
+  code,
+  selections,
+  onOpen,
+}: {
+  code: string;
+  selections: MseFindings;
+  onOpen: (sectionKey: string) => void;
+}) {
+  const labels = SCALE_MSE_LINKS[code];
+  if (!labels?.length) return null;
+  return (
+    <div className="mse-links">
+      <span>관련 MSE</span>
+      {labels.map((label) => {
+        const section = MSE_SECTION_OF[label];
+        const finding = section ? selections[section]?.[label] : undefined;
+        const state = finding === "present" ? "있음" : finding === "absent" ? "없음" : "미평가";
+        return (
+          <button
+            type="button"
+            key={label}
+            className={finding ?? ""}
+            onClick={() => section && onOpen(section)}
+            title={`MSE에서 ${state}. 눌러서 MSE 해당 영역으로 이동`}
+            aria-label={`관련 MSE 소견 ${label}, ${state}. MSE 해당 영역으로 이동`}
+          >
+            {finding === "present" && <b aria-hidden="true">+</b>}
+            {finding === "absent" && <b aria-hidden="true">−</b>}
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function AnchoredScale({
   scaleName,
   idPrefix,
@@ -3139,6 +3200,7 @@ function AnchoredScale({
   activeCode,
   onActiveChange,
   onScore,
+  renderExtra,
 }: {
   scaleName: string;
   idPrefix: string;
@@ -3147,6 +3209,8 @@ function AnchoredScale({
   activeCode: string;
   onActiveChange: (code: string) => void;
   onScore: (code: string, score: number) => void;
+  /** 문항 아래에 덧붙일 내용(관련 MSE 소견 등) */
+  renderExtra?: (code: string) => ReactNode;
 }) {
   const activeIndex = Math.max(0, items.findIndex((item) => item.code === activeCode));
   const active = items[activeIndex];
@@ -3264,6 +3328,7 @@ function AnchoredScale({
             <p>{active.criterion}</p>
           </aside>
         </div>
+        {renderExtra?.(active.code)}
         <div className="ymrs-anchor-heading">
           <h4>점수 선택</h4>
           <span>해당 항목의 지난 한 주 중 가장 심한 상태를 기준으로 선택</span>

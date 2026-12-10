@@ -1434,3 +1434,16 @@ footer span { color: #d6e7f8; }
   .mse-compare summary small { grid-column: 1; grid-row: 3; }
   .mse-compare summary::after { grid-column: 2; grid-row: 1 / span 3; }
 }
+
+/* 평가척도 문항: 관련 MSE 소견 */
+.mse-links { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin-top: 8px; }
+.mse-links > span { color: #6a7b8c; font-size: 12px; font-weight: 800; margin-right: 2px; }
+.mse-links button { min-height: 26px; padding: 0 9px; border: 1px solid #c9d8e7; border-radius: 999px; background: white; color: #405569; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; }
+.mse-links button:hover, .mse-links button:focus-visible { border-color: #1956a2; color: #1956a2; }
+.mse-links button b { font-weight: 900; }
+.mse-links button.present { border-color: #e2a37f; background: #fff5ee; color: #9a4519; }
+.mse-links button.absent { border-color: #b7c9db; background: #f3f7fb; color: #5f7183; }
+.ymrs-panel > .mse-links { margin: 0 0 14px; padding: 10px 12px; border: 1px dashed #d3dfeb; border-radius: 10px; }
+@media (pointer: coarse), (max-width: 1024px) {
+  .mse-links button { min-height: 44px; padding: 0 12px; }
+}
