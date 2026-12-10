@@ -3150,7 +3150,7 @@ export default function Home() {
       <footer>
         <b>JNUH PSY</b>
         <span>의료진용 임상 기록 보조 도구 · 환자 안전과 기관 지침을 우선하세요.</span>
-        <span className="developer-credit">Developed by JB, Last updated 2026-12-10</span>
+        <span className="developer-credit">Developed by JB, Last updated {process.env.NEXT_PUBLIC_BUILD_DATE}</span>
       </footer>
     </main>
   );

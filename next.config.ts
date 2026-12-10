@@ -9,7 +9,13 @@ const basePath = isGitHubPages
     (repositoryName ? `/${repositoryName}` : ""))
   : "";
 
+// Date the site was built, in Korean time (CI runners use UTC); shown in the footer.
+const buildDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Seoul",
+}).format(new Date());
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_BUILD_DATE: buildDate },
   ...(isGitHubPages
     ? {
         output: "export",
